@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accounting workspace | Ledger Lab</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/workspace.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <span class="brand">Ledger Lab</span>
+    <nav aria-label="Workspace">
+      <a href="#invoice-list">Invoices</a>
+      <a href="#documents">Documents</a>
+      <a href="#tax">Tax</a>
+    </nav>
+    <button type="button" class="secondary" id="sign-out" disabled>Sign out</button>
+  </header>
+  <main class="workspace">
+    <h1>Accounting workspace</h1>
+    <p role="alert" id="workspace-error" hidden></p>
+    <div class="columns">
+      <section class="card" aria-labelledby="create-heading">
+        <h2 id="create-heading">Create invoice</h2>
+        <form id="invoice-form" aria-label="Invoice details">
+          <label for="reference">Invoice reference</label>
+          <input id="reference" name="reference" required maxlength="24" autocomplete="off">
+          <label for="customer">Customer</label>
+          <input id="customer" name="customer" required maxlength="80" autocomplete="off">
+          <label for="subtotal">Subtotal (USD)</label>
+          <input id="subtotal" name="subtotal" inputmode="decimal" required autocomplete="off">
+          <label for="tax-code">Tax code</label>
+          <select id="tax-code" name="taxCode">
+            <option value="STANDARD">Standard (7.5%)</option>
+            <option value="ZERO">Zero-rated (0%)</option>
+          </select>
+          <p role="alert" id="invoice-error" hidden></p>
+          <button type="submit" disabled>Save invoice</button>
+          <p role="status" id="invoice-status"></p>
+        </form>
+        <details>
+          <summary>Browse tax rates</summary>
+          <iframe title="Tax rate guide" src="/rates" loading="lazy"></iframe>
+          <p role="status" id="rate-feedback"></p>
+        </details>
+      </section>
+
+      <section class="card ledger" id="invoice-list" aria-labelledby="list-heading">
+        <h2 id="list-heading">Invoice ledger</h2>
+        <div class="filter-bar">
+          <label for="search">Search invoices</label>
+          <input id="search" type="search" autocomplete="off">
+          <div class="hint">
+            <input id="show-settled" type="checkbox" aria-describedby="settled-hint">
+            <label for="show-settled">Include settled invoices</label>
+            <span role="tooltip" id="settled-hint">Shows paid and reconciled invoices.</span>
+          </div>
+        </div>
+        <p role="status" id="ledger-status">Loading invoices…</p>
+        <div class="table-container">
+          <table aria-labelledby="list-heading">
+            <thead>
+              <tr><th scope="col">Reference</th><th scope="col">Customer</th><th scope="col">Subtotal</th><th scope="col">Tax</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+            </thead>
+            <tbody id="invoice-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="columns lower-columns">
+      <section class="card" id="documents" aria-labelledby="documents-heading">
+        <h2 id="documents-heading">CSV documents</h2>
+        <form id="import-form">
+          <label for="invoice-file">Invoice CSV</label>
+          <input id="invoice-file" type="file" accept=".csv,text/csv" required>
+          <p role="alert" id="import-error" hidden></p>
+          <button type="submit" disabled>Import invoices</button>
+          <p role="status" id="import-status"></p>
+        </form>
+        <a href="/api/exports/invoices.csv" download>Download invoice CSV</a>
+      </section>
+
+      <section class="card" aria-labelledby="reconciliation-heading">
+        <h2 id="reconciliation-heading">Payment reconciliation</h2>
+        <p>Drag a paid invoice to Matched payments or use its Match button.</p>
+        <div class="reconciliation">
+          <div role="group" aria-label="Unmatched payments"><h3>Unmatched payments</h3><ul id="unmatched"></ul></div>
+          <div role="group" aria-label="Matched payments" id="drop-zone"><h3>Matched payments</h3><ul id="matched"></ul></div>
+        </div>
+        <p role="alert" id="reconciliation-error" hidden></p>
+        <p role="status" id="reconciliation-status"></p>
+      </section>
+
+      <section class="card" id="tax" aria-labelledby="tax-heading">
+        <h2 id="tax-heading">Sales-tax report</h2>
+        <button id="build-report" type="button" disabled>Generate tax report</button>
+        <p role="status" id="tax-status"></p>
+        <p role="alert" id="tax-error" hidden></p>
+        <dl id="tax-result" hidden>
+          <div><dt>Invoices</dt><dd id="tax-invoice-count"></dd></div>
+          <div><dt>Taxable subtotal</dt><dd id="tax-subtotal"></dd></div>
+          <div><dt>Tax due</dt><dd id="tax-due"></dd></div>
+          <div><dt>Invoice total</dt><dd id="tax-total"></dd></div>
+        </dl>
+        <tax-policy></tax-policy>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

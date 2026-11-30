@@ -1,0 +1,12 @@
+node_modules/
+.demo-build/
+playwright-report/
+playwright-report-retry/
+test-results/
+test-results-retry/
+reports/
+playwright/.auth/
+.env
+.env.*
+*.log
+.DS_Store

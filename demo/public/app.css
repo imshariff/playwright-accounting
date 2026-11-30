@@ -1,0 +1,112 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #172b32;
+  background: #f4f7f6;
+  font-synthesis: none;
+  --border: #d5dfdc;
+  --primary: #116450;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { font-size: clamp(1.6rem, 3vw, 2.4rem); letter-spacing: -0.035em; }
+h2 { font-size: 1.2rem; letter-spacing: -0.02em; }
+h3 { font-size: 0.95rem; }
+a { color: var(--primary); text-underline-offset: 0.16em; }
+:focus-visible { outline: 3px solid #187f71; outline-offset: 3px; }
+
+.brand { font-weight: 750; letter-spacing: -0.03em; color: var(--primary); }
+.login-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.login-card, .preview-card { width: min(100%, 29rem); }
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  background: white;
+  border-bottom: 1px solid var(--border);
+  padding: 0.85rem max(1rem, calc((100% - 86rem) / 2));
+}
+.site-header nav { display: flex; gap: 1rem; margin-right: auto; }
+.workspace { padding: 2rem 1rem; max-width: 88rem; margin: 0 auto; }
+.columns { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.6fr); gap: 1rem; }
+.lower-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1rem; }
+.card { background: white; border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.25rem; }
+form { display: grid; gap: 0.45rem; }
+form label { margin-top: 0.35rem; font-weight: 600; }
+input, select, button { font: inherit; }
+input:not([type="checkbox"]), select {
+  width: 100%;
+  border: 1px solid #8a9c96;
+  border-radius: 0.35rem;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.55rem;
+  background: #fff;
+  color: inherit;
+}
+button {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: white;
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+  width: fit-content;
+  min-height: 2.35rem;
+}
+button:hover { filter: brightness(0.9); }
+button:disabled { opacity: 0.6; cursor: default; }
+button.secondary { background: #fff; color: var(--primary); }
+form button, details { margin-top: 0.5rem; }
+summary { cursor: pointer; color: var(--primary); }
+
+[role="alert"] {
+  color: #831f26;
+  background: #fff2f2;
+  border-radius: 0.3rem;
+  padding: 0.5rem;
+  margin: 0.35rem 0;
+}
+[role="status"] { margin: 0.5rem 0; color: #425953; }
+[role="status"]:empty { display: none; }
+.filter-bar { display: grid; grid-template-columns: auto minmax(6rem, 1fr); align-items: center; gap: 0.5rem; }
+.hint { grid-column: 1 / -1; position: relative; width: fit-content; display: flex; gap: 0.35rem; align-items: center; }
+[role="tooltip"] {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  background: #172b32;
+  color: white;
+  border-radius: 0.25rem;
+  padding: 0.4rem;
+  width: max-content;
+}
+.hint:hover [role="tooltip"], .hint:focus-within [role="tooltip"] { display: block; }
+.table-container { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 0.55rem 0.4rem; border-bottom: 1px solid var(--border); }
+thead { background: #eef5f2; }
+td:last-child { min-width: 9rem; }
+td button { display: block; margin-top: 0.35rem; font-size: 0.85rem; }
+.reconciliation { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.reconciliation > div { border: 1px dashed #829890; border-radius: 0.35rem; padding: 0.5rem; }
+.reconciliation ul { list-style: none; padding: 0; margin: 0; }
+.reconciliation li { padding: 0.35rem; border-radius: 0.35rem; background: #eef5f2; margin-bottom: 0.25rem; }
+.reconciliation li[draggable="true"] { cursor: grab; }
+.reconciliation li button { display: block; margin-top: 0.25rem; }
+#drop-zone.drag-over { border-color: var(--primary); background: #e6f6ef; }
+iframe { width: 100%; height: 12rem; border: 1px solid var(--border); margin-top: 0.5rem; }
+.rate-frame { background: white; padding: 0.6rem; }
+.rate-frame h1 { font-size: 1rem; }
+.rate-frame button { margin-bottom: 0.35rem; }
+dl { margin: 0.5rem 0; }
+dl div { display: flex; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid var(--border); padding: 0.35rem 0; }
+dd { margin: 0; font-weight: 650; }
+@media (max-width: 58rem) {
+  .columns, .lower-columns { grid-template-columns: 1fr; }
+}

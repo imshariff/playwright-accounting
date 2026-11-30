@@ -1,0 +1,3 @@
+reference,customer,subtotal,taxCode
+IMPORT-101,"Maple, Inc.",100.00,STANDARD
+IMPORT-102,Birch Consulting,50.00,ZERO

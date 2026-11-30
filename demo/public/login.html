@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Ledger Lab</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/login.js"></script>
+</head>
+<body class="login-page">
+  <main class="card login-card">
+    <p class="brand">Ledger Lab</p>
+    <h1>Sign in to your ledger</h1>
+    <p>Practice invoicing, payment reconciliation, and sales-tax reporting with synthetic data.</p>
+    <form aria-label="Sign in">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p role="alert" id="login-error" hidden></p>
+      <button type="submit" disabled>Sign in</button>
+    </form>
+    <details>
+      <summary>Demo credentials</summary>
+      <p><code>analyst@example.test</code><br><code>ledger-lab-demo</code></p>
+    </details>
+  </main>
+</body>
+</html>

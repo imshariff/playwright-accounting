@@ -1,0 +1,37 @@
+{
+  "name": "playwright-accounting",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright and TypeScript interview practice against a local accounting and sales-tax demo",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build:demo": "node scripts/build-demo.mjs",
+    "demo": "npm run build:demo && node .demo-build/server.cjs",
+    "browsers": "playwright install chromium firefox webkit",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "check": "npm run typecheck && npm run lint",
+    "test": "playwright test",
+    "test:smoke": "playwright test --project=api --project=chromium --grep @smoke",
+    "test:chromium": "playwright test --project=chromium",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --ui",
+    "test:retry-demo": "playwright test --config=playwright.retry.config.ts",
+    "report": "playwright show-report"
+  },
+  "dependencies": {
+    "csv": "6.6.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "eslint-plugin-playwright": "2.12.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

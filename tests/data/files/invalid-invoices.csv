@@ -1,0 +1,3 @@
+reference,customer,subtotal,taxCode
+IMPORT-201,Valid Before Invalid,100.00,STANDARD
+IMPORT-202,Invalid Amount,10.123,ZERO

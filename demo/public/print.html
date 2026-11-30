@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice preview | Ledger Lab</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/print.js"></script>
+</head>
+<body class="login-page">
+  <main class="card preview-card">
+    <p class="brand">Ledger Lab</p>
+    <h1>Invoice preview</h1>
+    <p role="alert" id="preview-error" hidden></p>
+    <dl id="preview-details" hidden>
+      <div><dt>Reference</dt><dd id="preview-reference"></dd></div>
+      <div><dt>Customer</dt><dd id="preview-customer"></dd></div>
+      <div><dt>Total</dt><dd id="preview-total"></dd></div>
+      <div><dt>Status</dt><dd id="preview-status"></dd></div>
+    </dl>
+  </main>
+</body>
+</html>
