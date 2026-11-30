@@ -6,12 +6,17 @@ Start with one Chromium smoke test, then work through the test code and intervie
 
 ## 1. Set up in VS Code
 
-Install **Node.js 24 LTS**, npm, and VS Code. Git is useful for cloning and version control. Open the extracted `playwright-accounting` folder or clone the repository and open its root in VS Code. Accept the recommended **Playwright Test for VS Code** and **ESLint** extensions. In the integrated terminal, check Node and install the locked dependencies.
+Install **Node.js 24 LTS** and VS Code. Open the `playwright-accounting` folder that contains `package.json` and `tsconfig.json` and accept the recommended Playwright and ESLint extensions. From the Command Palette, run **Tasks: Run Task** and select **Install and check project**. The task installs the locked development dependencies and runs TypeScript and ESLint.
+
+The terminal equivalent is below. In Windows PowerShell, use `npm.cmd` for these npm commands if script execution blocks `npm.ps1`.
 
 ```bash
 node --version
-npm ci
+npm ci --include=dev
+npm run check
 ```
+
+In a TypeScript file, accept VS Code's prompt to use the workspace TypeScript version, or run **TypeScript: Select TypeScript Version → Use Workspace Version**. If `page`, `accounting`, or `testInfo` is underlined and VS Code reports an implicit `any`, make sure the dependency install succeeded, then run **TypeScript: Restart TS Server**. Those types come from the installed Playwright package.
 
 On macOS or Windows, install the three browser builds with `npm run browsers`. On a supported Linux distro, install the browsers and any missing system libraries with the command below. Playwright may request administrator permissions to install Linux libraries.
 
@@ -19,7 +24,7 @@ On macOS or Windows, install the three browser builds with `npm run browsers`. O
 npx playwright install --with-deps chromium firefox webkit
 ```
 
-For an API-only run, `npm ci` is sufficient. To start with a single browser, install `chromium` with the applicable Playwright install command and run `npm run test:chromium`.
+For an API-only run, `npm ci --include=dev` is sufficient. To start with a single browser, install `chromium` with the applicable Playwright install command and run `npm run test:chromium`.
 
 ## 2. Run and debug
 
@@ -74,7 +79,7 @@ flowchart LR
 | `demo` | A TypeScript application supplies actual pages and HTTP routes. The in-memory ledger is scoped to the session cookie, so each test can create, pay, and reconcile the same reference independently. |
 | `playwright.config.ts` | Test discovery, projects, timeouts, worker settings, diagnostics, and web-server lifecycle live together. |
 | `exercises` and `playwright.retry.config.ts` | One deliberately flaky lesson shows retry behavior and retains evidence in its own report. |
-| `.github/workflows/playwright.yml` | GitHub Actions type-checks and lints first, then runs four independent jobs and uploads their reports. |
+| `.github/workflows/playwright.yml` | GitHub Actions type-checks, lints, and builds on Windows and Linux, then runs four independent test jobs and uploads their reports. |
 
 The demo’s tax policy is 7.5% for standard invoices and 0% for zero-rated invoices, rounded per invoice to the cent. For `125.00` USD, the standard rate yields `9.38` USD in tax and `134.38` USD total. The tests assert these expected amounts independently of the app’s implementation.
 

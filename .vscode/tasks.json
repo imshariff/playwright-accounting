@@ -2,11 +2,29 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Install locked dependencies",
+      "type": "shell",
+      "command": "npm",
+      "windows": { "command": "npm.cmd" },
+      "args": ["ci", "--include=dev"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
       "label": "Check TypeScript and lint",
-      "type": "npm",
-      "script": "check",
+      "type": "shell",
+      "command": "npm",
+      "windows": { "command": "npm.cmd" },
+      "args": ["run", "check"],
+      "options": { "cwd": "${workspaceFolder}" },
       "group": "build",
       "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Install and check project",
+      "dependsOn": ["Install locked dependencies", "Check TypeScript and lint"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
     },
     {
       "label": "Run all Playwright projects",

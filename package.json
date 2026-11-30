@@ -11,7 +11,7 @@
     "build:demo": "node scripts/build-demo.mjs",
     "demo": "npm run build:demo && node .demo-build/server.cjs",
     "browsers": "playwright install chromium firefox webkit",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --pretty false",
     "lint": "eslint . --max-warnings=0",
     "check": "npm run typecheck && npm run lint",
     "test": "playwright test",

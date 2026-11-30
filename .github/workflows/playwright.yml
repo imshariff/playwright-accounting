@@ -15,9 +15,13 @@ concurrency:
 
 jobs:
   quality:
-    name: TypeScript and lint
-    runs-on: ubuntu-24.04
+    name: TypeScript, lint, and build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,8 +30,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
       - run: npm run check
+      - run: npm run build:demo
 
   tests:
     name: Tests (${{ matrix.project }})
@@ -54,7 +59,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
       - name: Install browser and Linux dependencies
         if: matrix.browser != ''
         env:

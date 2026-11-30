@@ -5,7 +5,7 @@ Work from the root of the `playwright-accounting` repository. File paths in this
 ## Start in VS Code
 
 1. Install Node.js 24 LTS and VS Code. Open the extracted project folder in VS Code and accept the recommended Playwright Test and ESLint extensions.
-2. Run `node --version` and `npm ci` in **Terminal → New Terminal**. The lockfile fixes dependency versions across machines.
+2. Run **Tasks: Run Task → Install and check project** in the Command Palette. The terminal equivalent is `npm ci --include=dev` followed by `npm run check`. The lockfile fixes dependency versions across machines. On Windows PowerShell, use `npm.cmd` if script execution blocks `npm.ps1`. Select **Use Workspace Version** from **TypeScript: Select TypeScript Version** in a TypeScript editor.
 3. Run `npm run browsers` on Windows or macOS. On a supported Linux distro, run `npx playwright install --with-deps chromium firefox webkit` to install the browser engines and their system libraries. For the smoke set alone, install just Chromium.
 4. Run `npm run check` and `npm run test:smoke`. The smoke set exercises authentication, invoice creation, and payment reconciliation across four fast tests.
 5. Run `npm test` for the full suite. Open `npm run report` and expand the taxable invoice test to see business steps, the API exchange, and the attached screenshot.
@@ -169,11 +169,12 @@ Review the output against the app contract. Calculate the expected values indepe
 
 ## CI, troubleshooting, and readiness review
 
-GitHub Actions triggers on pushes to `main`, pull requests, and manual runs. The quality job uses the Node version from `.nvmrc` and `npm ci`. After lint and type checking pass, a four-job matrix runs the API and the three browser projects independently on Ubuntu. The browser jobs install their corresponding Linux libraries. A failing job leaves the other projects running. The workflow uploads HTML, JUnit, custom summary, and test output for 14 days. Workflow permissions are read-only for repository contents and the Actions steps use pinned revisions.
+GitHub Actions triggers on pushes to `main`, pull requests, and manual runs. The Windows and Ubuntu quality jobs use the Node version from `.nvmrc` and install the locked development dependencies with `npm ci --include=dev`. They check TypeScript and lint and build the demo. After both pass, a four-job matrix runs the API and the three browser projects independently on Ubuntu. The browser jobs install their corresponding Linux libraries. A failing test job leaves the other test projects running. The workflow uploads HTML, JUnit, custom summary, and test output for 14 days. Workflow permissions are read-only for repository contents and the Actions steps use pinned revisions.
 
 | Symptom | Check and next action |
 | --- | --- |
-| npm reports a Node engine mismatch | Run `node --version` in the same VS Code terminal that runs npm. Select Node 24 and repeat `npm ci`. |
+| npm reports a Node engine mismatch | Run `node --version` in the same VS Code terminal that runs npm. Select Node 24 and repeat `npm ci --include=dev`. |
+| VS Code reports `TS7031` or `TS7006` on test fixtures or `TS2307` on `@playwright/test` | Run **Install and check project** from the repository root. Playwright's dependency supplies the callback types that TypeScript uses for `page` and other fixtures. Select the workspace TypeScript version, then restart the TypeScript server if the editor still shows stale errors. |
 | Playwright cannot find a browser executable | Run the browser installation with the same checked-out Playwright version. A browser cache from a different version can be missing the required build. |
 | A Linux browser reports missing shared libraries | Run `npx playwright install --with-deps <browser>` on a supported distro. Confirm the listed system packages can be installed on that machine. |
 | Playwright says the health URL is occupied | Stop the other demo or use an unused `ACCOUNTING_PORT`. Each run starts a fresh server by design. |
