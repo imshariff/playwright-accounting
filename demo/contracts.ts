@@ -9,7 +9,7 @@ export interface Credentials {
 export interface InvoiceInput {
   reference: string;
   customer: string;
-  subtotal: string;
+  subtotal: string; // A decimal amount from the form or CSV.
   taxCode: TaxCode;
 }
 
@@ -30,6 +30,7 @@ export interface TaxSummary {
   totalCents: number;
 }
 
+// Only a ready job includes a report. Checking status narrows the TypeScript type.
 export type TaxJob =
   | { id: string; status: 'pending' }
   | { id: string; status: 'ready'; report: TaxSummary };

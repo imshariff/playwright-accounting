@@ -5,12 +5,13 @@ const isCI = process.env.CI === 'true' || process.env.CI === '1';
 const baseURL = `http://127.0.0.1:${accountingPort()}`;
 
 export default defineConfig({
-  testDir: './tests',
+  testMatch: '**/*.spec.ts',
   outputDir: 'test-results',
   fullyParallel: true,
   workers: isCI ? 2 : 4,
   retries: isCI ? 1 : 0,
   forbidOnly: true,
+  // A retry collects evidence, and a retry-only pass still fails the quality gate.
   failOnFlakyTests: true,
   timeout: 30_000,
   expect: { timeout: 7_000 },
@@ -28,20 +29,20 @@ export default defineConfig({
     navigationTimeout: 15_000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
-    video: 'off',
   },
   webServer: {
     command: 'npm run demo',
     url: `${baseURL}/health`,
     timeout: 60_000,
+    // Each run starts a known demo build with empty server state.
     reuseExistingServer: false,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     stderr: 'pipe',
   },
   projects: [
-    { name: 'api', testMatch: '**/api/**/*.spec.ts' },
-    { name: 'chromium', testMatch: '**/ui/**/*.spec.ts', use: devices['Desktop Chrome'] },
-    { name: 'firefox', testMatch: '**/ui/**/*.spec.ts', use: devices['Desktop Firefox'] },
-    { name: 'webkit', testMatch: '**/ui/**/*.spec.ts', use: devices['Desktop Safari'] },
+    { name: 'api', testDir: './tests/api' },
+    { name: 'chromium', testDir: './tests/ui', use: devices['Desktop Chrome'] },
+    { name: 'firefox', testDir: './tests/ui', use: devices['Desktop Firefox'] },
+    { name: 'webkit', testDir: './tests/ui', use: devices['Desktop Safari'] },
   ],
 });

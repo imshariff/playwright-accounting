@@ -9,6 +9,7 @@ export function element<T extends Element = HTMLElement>(
 
 export async function json<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, options);
+  // Fetch resolves on HTTP errors too, so turn the server's message into a form error.
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
     if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {

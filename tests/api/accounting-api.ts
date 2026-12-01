@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import type { Credentials, Invoice, InvoiceInput } from '../../demo/contracts';
 
+// Return the raw HTTP response so each test can assert the status, headers, and body it needs.
 export class AccountingApi {
   constructor(private readonly request: APIRequestContext) {}
 
@@ -8,25 +9,19 @@ export class AccountingApi {
     return this.request.post('/api/session', { data: credentials });
   }
 
-  signOut(): Promise<APIResponse> {
-    return this.request.delete('/api/session');
+  getSession(): Promise<APIResponse> {
+    return this.request.get('/api/session');
   }
 
-  session(): Promise<APIResponse> {
-    return this.request.get('/api/session');
+  signOut(): Promise<APIResponse> {
+    return this.request.delete('/api/session');
   }
 
   createInvoice(data: InvoiceInput): Promise<APIResponse> {
     return this.request.post('/api/invoices', { data });
   }
 
-  async seedInvoice(data: InvoiceInput): Promise<Invoice> {
-    const response = await this.createInvoice(data);
-    expect(response.status(), `Seed invoice ${data.reference}`).toBe(201);
-    return response.json() as Promise<Invoice>;
-  }
-
-  invoice(reference: string): Promise<APIResponse> {
+  getInvoice(reference: string): Promise<APIResponse> {
     return this.request.get(`/api/invoices/${encodeURIComponent(reference)}`);
   }
 
@@ -42,15 +37,26 @@ export class AccountingApi {
     return this.request.put(`/api/invoices/${encodeURIComponent(reference)}/reconciliation`);
   }
 
-  importCsv(data: string): Promise<APIResponse> {
-    return this.request.post('/api/imports', { data, headers: { 'content-type': 'text/csv' } });
+  importCsv(csv: string): Promise<APIResponse> {
+    return this.request.post('/api/imports', { data: csv, headers: { 'content-type': 'text/csv' } });
+  }
+
+  exportCsv(): Promise<APIResponse> {
+    return this.request.get('/api/exports/invoices.csv');
   }
 
   startTaxReport(): Promise<APIResponse> {
     return this.request.post('/api/tax-jobs');
   }
 
-  taxJob(id: string): Promise<APIResponse> {
+  getTaxJob(id: string): Promise<APIResponse> {
     return this.request.get(`/api/tax-jobs/${encodeURIComponent(id)}`);
+  }
+
+  // Seeding is setup for another behavior, so fail here if the invoice was not created.
+  async seedInvoice(draft: InvoiceInput): Promise<Invoice> {
+    const response = await this.createInvoice(draft);
+    expect(response.status(), `Seed invoice ${draft.reference}`).toBe(201);
+    return (await response.json()) as Invoice;
   }
 }

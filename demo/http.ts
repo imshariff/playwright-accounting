@@ -33,6 +33,7 @@ export async function readBody(request: IncomingMessage, mediaType: string): Pro
 export async function readJson(request: IncomingMessage): Promise<unknown> {
   const body = await readBody(request, 'application/json');
   try {
+    // Callers validate the fields before using request data.
     return JSON.parse(body);
   } catch {
     throw new HttpError(400, 'Request body must be valid JSON.');

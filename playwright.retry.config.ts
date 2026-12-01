@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import config from './playwright.config';
 
+// Keep the deliberate first-attempt failure out of the main suite and its reports.
 export default defineConfig({
   ...config,
   testDir: './exercises',

@@ -1,14 +1,21 @@
-import { invoice } from '../tests/data/invoices';
-import { expect, test } from '../tests/support/fixtures';
+import { invoiceDraft } from '../tests/data/invoices';
+import { expect, test } from '../tests/fixtures';
 
-test('retries in a fresh worker with an empty ledger and records failure evidence', async ({ accounting }, testInfo) => {
-  const { workspace } = accounting;
-  await workspace.open();
-  await expect(workspace.ledger.count).toHaveText('0 invoices shown.');
+test('retries in a fresh worker with an empty ledger and records failure evidence', async ({ signedIn }, testInfo) => {
+  const { workspace } = signedIn;
+  const draft = invoiceDraft({ reference: 'RETRY-001' });
 
-  const draft = invoice({ reference: 'RETRY-001' });
-  await workspace.invoices.create(draft);
-  await expect(workspace.ledger.row(draft.reference)).toBeVisible();
+  await test.step('Verify this attempt starts with an empty ledger', async () => {
+    await workspace.open();
+    await expect(workspace.ledger.summary).toHaveText('0 invoices shown.');
+  });
 
-  expect(testInfo.retry, 'This drill intentionally fails attempt zero and passes on retry one').toBe(1);
+  await test.step('Create the same reference on each isolated attempt', async () => {
+    await workspace.invoiceForm.fillDetails(draft);
+    await workspace.invoiceForm.saveButton.click();
+    await expect(workspace.ledger.row(draft.reference)).toBeVisible();
+  });
+
+  // Mutating data before the intentional failure proves that retry one receives a fresh session.
+  expect(testInfo.retry, 'Attempt zero intentionally fails and retry one passes').toBe(1);
 });

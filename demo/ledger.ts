@@ -7,7 +7,7 @@ const importColumns = ['reference', 'customer', 'subtotal', 'taxCode'];
 const rateBasisPoints = { STANDARD: 750, ZERO: 0 };
 const maxSubtotalCents = 100_000_000;
 
-function createInvoice(input: unknown): Invoice {
+function buildInvoice(input: unknown): Invoice {
   if (!input || typeof input !== 'object') {
     throw new HttpError(422, 'Provide an invoice object.');
   }
@@ -26,6 +26,7 @@ function createInvoice(input: unknown): Invoice {
     throw new HttpError(422, 'Choose STANDARD or ZERO as the tax code.');
   }
 
+  // Convert the validated decimal text to whole cents before calculating tax.
   const [dollars, cents = ''] = subtotal.split('.');
   const subtotalCents = Number(dollars) * 100 + Number(cents.padEnd(2, '0'));
   if (subtotalCents < 1 || subtotalCents > maxSubtotalCents) {
@@ -44,22 +45,22 @@ function createInvoice(input: unknown): Invoice {
   };
 }
 
-export class Book {
+export class Ledger {
   private readonly invoices = new Map<string, Invoice>();
   private readonly jobs = new Map<string, { readyAt: number; report: TaxSummary }>();
 
-  list(): Invoice[] {
+  listInvoices(): Invoice[] {
     return [...this.invoices.values()];
   }
 
-  get(reference: string): Invoice {
+  getInvoice(reference: string): Invoice {
     const invoice = this.invoices.get(reference);
     if (!invoice) throw new HttpError(404, 'Invoice not found.');
     return invoice;
   }
 
-  add(input: unknown): Invoice {
-    const invoice = createInvoice(input);
+  addInvoice(input: unknown): Invoice {
+    const invoice = buildInvoice(input);
     if (this.invoices.has(invoice.reference)) {
       throw new HttpError(409, `Invoice ${invoice.reference} already exists.`);
     }
@@ -67,8 +68,9 @@ export class Book {
     return invoice;
   }
 
-  updateStatus(reference: string, next: Exclude<InvoiceStatus, 'Open'>): Invoice {
-    const invoice = this.get(reference);
+  setInvoiceStatus(reference: string, next: Exclude<InvoiceStatus, 'Open'>): Invoice {
+    const invoice = this.getInvoice(reference);
+    // Repeating the same PUT returns the saved state, which makes the operation idempotent.
     if (invoice.status === next) return invoice;
 
     const precedingStatus = next === 'Paid' ? 'Open' : 'Paid';
@@ -96,24 +98,24 @@ export class Book {
       throw new HttpError(422, 'CSV needs reference,customer,subtotal,taxCode and at least one invoice.');
     }
 
-    const references = new Set(this.invoices.keys());
-    const newInvoices = records.map(([reference, customer, subtotal, taxCode]) => {
-      const invoice = createInvoice({ reference, customer, subtotal, taxCode });
-      if (references.has(invoice.reference)) {
+    // Stage the batch separately. A bad row leaves the existing ledger untouched.
+    const staged = new Map<string, Invoice>();
+    for (const [reference, customer, subtotal, taxCode] of records) {
+      const invoice = buildInvoice({ reference, customer, subtotal, taxCode });
+      if (this.invoices.has(invoice.reference) || staged.has(invoice.reference)) {
         throw new HttpError(409, `Invoice ${invoice.reference} already exists.`);
       }
-      references.add(invoice.reference);
-      return invoice;
-    });
+      staged.set(invoice.reference, invoice);
+    }
 
-    for (const invoice of newInvoices) {
+    for (const invoice of staged.values()) {
       this.invoices.set(invoice.reference, invoice);
     }
-    return newInvoices.length;
+    return staged.size;
   }
 
   exportCsv(): string {
-    return stringify(this.list(), {
+    return stringify(this.listInvoices(), {
       header: true,
       columns: ['reference', 'customer', 'subtotalCents', 'taxCode', 'taxCents', 'totalCents', 'status'],
       escape_formulas: true,
@@ -122,19 +124,27 @@ export class Book {
 
   startTaxJob(): TaxJob {
     const id = randomUUID();
-    const report = this.list().reduce<TaxSummary>((summary, invoice) => {
-      summary.invoiceCount += 1;
-      summary.taxDueCents += invoice.taxCents;
-      summary.totalCents += invoice.totalCents;
-      if (invoice.taxCode === 'STANDARD') summary.taxableSubtotalCents += invoice.subtotalCents;
-      return summary;
-    }, { invoiceCount: 0, taxableSubtotalCents: 0, taxDueCents: 0, totalCents: 0 });
+    const report: TaxSummary = {
+      invoiceCount: this.invoices.size,
+      taxableSubtotalCents: 0,
+      taxDueCents: 0,
+      totalCents: 0,
+    };
 
+    for (const invoice of this.invoices.values()) {
+      report.taxDueCents += invoice.taxCents;
+      report.totalCents += invoice.totalCents;
+      if (invoice.taxCode === 'STANDARD') {
+        report.taxableSubtotalCents += invoice.subtotalCents;
+      }
+    }
+
+    // Save the result now so later invoices stay outside this report's snapshot.
     this.jobs.set(id, { readyAt: Date.now() + 450, report });
     return { id, status: 'pending' };
   }
 
-  taxJob(id: string): TaxJob {
+  getTaxJob(id: string): TaxJob {
     const job = this.jobs.get(id);
     if (!job) throw new HttpError(404, 'Tax report not found.');
     if (Date.now() < job.readyAt) return { id, status: 'pending' };

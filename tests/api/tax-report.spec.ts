@@ -1,38 +1,51 @@
 import type { TaxJob } from '../../demo/contracts';
-import { invoice } from '../data/invoices';
-import { expect, test } from '../support/fixtures';
+import { invoiceDraft } from '../data/invoices';
+import { expect, test } from '../fixtures';
 
 test('completes an asynchronous report for the ledger snapshot at submission', { tag: '@tax' }, async ({ api }) => {
-  await api.seedInvoice(invoice({ subtotal: '100.00' }));
-  await api.seedInvoice(invoice({ subtotal: '50.00', taxCode: 'ZERO' }));
+  await test.step('Seed one taxable and one zero-rated invoice', async () => {
+    await api.seedInvoice(invoiceDraft({ subtotal: '100.00' }));
+    await api.seedInvoice(invoiceDraft({ subtotal: '50.00', taxCode: 'ZERO' }));
+  });
 
-  const start = await api.startTaxReport();
-  expect(start.status()).toBe(202);
-  const pending = (await start.json()) as TaxJob;
-  expect(pending).toEqual({ id: expect.any(String), status: 'pending' });
+  const jobId = await test.step('Start the report and retain its pending job ID', async () => {
+    const response = await api.startTaxReport();
+    expect(response.status()).toBe(202);
+    const job = (await response.json()) as TaxJob;
+    expect(job).toEqual({ id: expect.any(String), status: 'pending' });
+    return job.id;
+  });
 
-  await api.seedInvoice(invoice({ subtotal: '200.00' }));
+  await test.step('Add another invoice after the snapshot was taken', async () => {
+    await api.seedInvoice(invoiceDraft({ subtotal: '200.00' }));
+  });
 
-  await expect.poll(async () => {
-    const response = await api.taxJob(pending.id);
+  await test.step('Poll the job until it is ready', async () => {
+    // Repeat the status GET with a deadline. A second POST would start a different report.
+    await expect.poll(async () => {
+      const response = await api.getTaxJob(jobId);
+      expect(response.status()).toBe(200);
+      const job = (await response.json()) as TaxJob;
+      return job.status;
+    }, {
+      message: 'Wait for the accepted tax report to become ready',
+      intervals: [100, 200, 400],
+      timeout: 7_000,
+    }).toBe('ready');
+  });
+
+  await test.step('Read the result and confirm that it includes only the first two invoices', async () => {
+    const response = await api.getTaxJob(jobId);
     expect(response.status()).toBe(200);
-    return ((await response.json()) as TaxJob).status;
-  }, {
-    message: 'Wait for the accepted tax report to become ready',
-    intervals: [100, 200, 400],
-    timeout: 7_000,
-  }).toBe('ready');
-
-  const final = await api.taxJob(pending.id);
-  expect(final.status()).toBe(200);
-  expect(await final.json()).toEqual({
-    id: pending.id,
-    status: 'ready',
-    report: {
-      invoiceCount: 2,
-      taxableSubtotalCents: 10_000,
-      taxDueCents: 750,
-      totalCents: 15_750,
-    },
+    expect(await response.json()).toEqual({
+      id: jobId,
+      status: 'ready',
+      report: {
+        invoiceCount: 2,
+        taxableSubtotalCents: 10_000,
+        taxDueCents: 750,
+        totalCents: 15_750,
+      },
+    });
   });
 });

@@ -1,210 +1,141 @@
-# playwright-accounting workflow and interview guide
+# Workflow and interview guide
 
-Work from the root of the `playwright-accounting` repository. File paths in this guide refer to that folder. Ledger Lab is the included MIT-licensed tax and accounting app. It uses synthetic accounts, illustrative rates, and an in-memory ledger per session.
+Ledger Lab is a local app with synthetic users, illustrative USD tax rates, and one in-memory ledger per session. Start with a single invoice test so you can follow the actions and inspect the evidence before running the full matrix.
 
-## Start in VS Code
+## 1. Run and read one test
 
-1. Install Node.js 24 LTS and VS Code. Open the extracted project folder in VS Code and accept the recommended Playwright Test and ESLint extensions.
-2. Run **Tasks: Run Task → Install and check project** in the Command Palette. The terminal equivalent is `npm ci --include=dev` followed by `npm run check`. The lockfile fixes dependency versions across machines. On Windows PowerShell, use `npm.cmd` if script execution blocks `npm.ps1`. Select **Use Workspace Version** from **TypeScript: Select TypeScript Version** in a TypeScript editor.
-3. Run `npm run browsers` on Windows or macOS. On a supported Linux distro, run `npx playwright install --with-deps chromium firefox webkit` to install the browser engines and their system libraries. For the smoke set alone, install just Chromium.
-4. Run `npm run check` and `npm run test:smoke`. The smoke set exercises authentication, invoice creation, and payment reconciliation across four fast tests.
-5. Run `npm test` for the full suite. Open `npm run report` and expand the taxable invoice test to see business steps, the API exchange, and the attached screenshot.
-6. In VS Code **Testing**, select Chromium and use **Debug Test** beside the taxable invoice test. Set a breakpoint inside `InvoiceForm.create` to follow the jump from a business step to the underlying locator action.
+1. Open the repository root in VS Code. Use Node.js 24 LTS and run **Tasks: Run Task → Install and check project**. The terminal commands are `npm ci --include=dev` and `npm run check`. In Windows PowerShell, use `npm.cmd` when script execution blocks `npm.ps1`.
+2. Choose **TypeScript: Select TypeScript Version → Use Workspace Version** from a TypeScript editor. If diagnostics persist after installation, run **TypeScript: Restart TS Server**. The fixture types come from the installed Playwright package.
+3. Run `npx playwright install chromium` and `npm test -- tests/ui/invoices.spec.ts --project=chromium --grep @smoke`. The runner builds the demo, waits for `GET /health`, and shuts the server down when the run ends.
+4. Open `npm run report` and expand the taxable-invoice test. Read the named steps in order. In VS Code, choose **Debug Test** with a breakpoint inside `InvoiceForm.fillDetails` to inspect each locator action.
 
-To explore manually, start `npm run demo` in a terminal and open `http://127.0.0.1:4173`. Sign in as `analyst@example.test` with `ledger-lab-demo`. Create a `125.00` USD standard invoice, preview it in a new tab, record a payment, and reconcile it. Import `tests/data/files/invoices.csv` through the CSV documents panel and generate a tax report.
+Try the same flow manually with `npm run demo`. Open `http://127.0.0.1:4173` and sign in as `analyst@example.test` using `ledger-lab-demo`. Create a standard-rate invoice for `125.00` USD, preview it, record a payment, and reconcile it. Stop the manual server before running tests on the same port. For another port, use `ACCOUNTING_PORT=4174 npm test` in Bash, or set `$env:ACCOUNTING_PORT = '4174'` then run the command in PowerShell.
 
-Use Ctrl+C to release the port before running Playwright. For an independent run in Bash, use `ACCOUNTING_PORT=4174 npm test`. In PowerShell, set `$env:ACCOUNTING_PORT = '4174'` and run `npm test`. The server and Playwright configuration read the same port setting.
+## 2. Follow the execution and the files
 
-### Commands you can use while learning
-
-| Goal | Command |
+| Layer | What to read and why |
 | --- | --- |
-| List test names without starting the app | `npm test -- --list` |
-| Run a single Chromium scenario by name | `npm test -- --project=chromium --grep "creates a taxable invoice"` |
-| Pause in the Inspector | `npm test -- tests/ui/invoices.spec.ts --project=chromium --grep @smoke --debug` |
-| See the browser run | `npm test -- tests/ui/integrations.spec.ts --project=chromium --headed` |
-| Browse test timelines in UI Mode | `npm run test:ui` |
-| Run browser-free API coverage | `npm run test:api` |
-| Run all tax cases across the configured projects | `npm test -- --grep @tax` |
-| Check one test repeatedly for timing problems | `npm test -- --project=chromium --grep "new tab" --repeat-each=10 --retries=0` |
-| Use two independent shards in separate CI jobs | `npm test -- --project=chromium --shard=1/2` and `npm test -- --project=chromium --shard=2/2` |
-| Check the lint and type rules | `npm run check` |
+| Runner | The API project reads `tests/api`. Chromium, Firefox, and WebKit run the same specs from `tests/ui`. The config owns timeouts and server startup. [playwright.config.ts](playwright.config.ts) |
+| Fixtures | A spec that requests `api` gets a signed-in standalone request context. A spec that requests `signedIn` gets an API client and a workspace page with the same cookies. Sign-in creates a ledger and sign-out releases it. [fixtures.ts](tests/fixtures.ts) |
+| HTTP client | Methods such as `createInvoice` return the Playwright `APIResponse` so the test can check status, headers, and body. `seedInvoice` checks for 201 immediately because setup must succeed before another action starts. [accounting-api.ts](tests/api/accounting-api.ts) |
+| Page objects | `WorkspacePage` groups the visible workspace sections. The component objects name and scope locators. They hold coordinated actions such as filling three fields or handling a native dialog. [workspace.page.ts](tests/pages/workspace.page.ts) · [workspace components](tests/pages/workspace) |
+| Test data | `invoiceDraft()` returns a new reference and default values. Override the fields relevant to the case. Tax examples use expected cents worked out independently of the demo. [invoices.ts](tests/data/invoices.ts) · [CSV samples](tests/data/files) |
+| Demo | `server.ts` serves pages and assets. `api.ts` handles HTTP routes and sessions. `ledger.ts` applies the accounting rules. The workspace script connects the forms, ledger, and tax panel. [server.ts](demo/server.ts) · [api.ts](demo/api.ts) · [ledger.ts](demo/ledger.ts) · [workspace.ts](demo/browser/workspace.ts) |
+| Reports | HTML shows the steps and attachments. JUnit carries structured test results. The custom JSON reporter records final outcomes and each attempt after retries are finished. [run-summary.ts](tests/reporters/run-summary.ts) |
 
-Running suites at the same time in one checkout can cause port or report conflicts. For independent local runs, use separate checkouts and a distinct `ACCOUNTING_PORT` for each. The CI jobs each have an independent filesystem and server.
+In `fixtures.ts`, `await use(api)` hands the signed-in client to the test. The `finally` block runs after the test passes or fails. Playwright creates only the fixtures the test requests. The login UI spec uses Playwright's built-in guest `page` so it can exercise sign-in through the form. The CSV import group uses `beforeEach` for a row that both cases need, with a separate ledger for each test.
 
-## How the framework runs
+Keeping business assertions in the spec shows what outcome the test promises. A reusable locator belongs in its page object. For a single action such as `click()`, `check()`, or `press('Enter')`, use the named locator directly in the step. This exposes the Playwright API you need to explain in an interview.
 
-### The app and test entry points
+### Walk the complete browser journey
 
-The normal test entry point is `npm test`, which invokes Playwright Test. `playwright.config.ts` starts `npm run demo` as a child process and waits for the HTTP health endpoint. The demo builds the Node server and browser scripts with esbuild. A separate `tsc --noEmit` check validates all TypeScript, since bundling and test transpilation can succeed even when a type check fails.
+Open the payment spec and follow the first test. Create an invoice through the form and check its status is **Open**. Dismiss the native payment confirmation and verify the status stays **Open**, then accept it and locate the **Paid** invoice in the unmatched list. Drag the card into **Matched payments**. Reload, enable the settled filter again, and verify the saved **Reconciled** status. [UI payment journey](tests/ui/payments.spec.ts)
 
-The `api` project selects `tests/api` and can run before browser installation. Chromium, Firefox, and WebKit all select `tests/ui`. Using the same specs for three engines tests common browser contracts and keeps expectations in one place.
+The `row` variable holds a locator, which finds the matching row each time it is used. It still works after the table has refreshed or the page has reloaded. `InvoiceLedger.recordPayment` captures the prompt, resolves the dialog, and waits for the click to finish. Its explicit `'accept' | 'dismiss'` parameter makes the two outcomes visible at the call sites. [InvoiceLedger](tests/pages/workspace/invoice-ledger.ts)
 
-The Node HTTP server in `demo/server.ts` registers the routes and issues an HTTP-only session cookie at sign-in. `demo/book.ts` owns invoice, import, payment, and tax report state. The browser renders accessible HTML, POSTs real data or CSV content, and renders the returned values. This keeps the app offline after the initial package and browser install, and makes its edge cases reproducible.
+### Walk the same rules through HTTP
 
-### A scenario from sign-in to evidence
+Open the API payment spec. Start an invoice with `seedInvoice`, try to reconcile it early and verify **409**, then record payment with **200**. Repeat the `PUT` to check idempotence. Reconcile it and read the same reference with `GET` to verify that **Reconciled** is the persisted status. [API payment journey](tests/api/payments.spec.ts)
 
-1. Open `tests/ui/invoices.spec.ts` and find **creates a taxable invoice and shows the calculated totals**. Its arguments request the `accounting` fixture and Playwright's `testInfo`.
-2. Playwright creates a fresh browser context for the test. `tests/support/fixtures.ts` uses the page's `APIRequestContext` to sign in. `page.request` shares cookies with the browser context, so the newly issued cookie is already present on the page's first navigation.
-3. The spec creates a typed draft with `invoice({ subtotal: '125.00' })`. The factory supplies the reference, customer, and default tax code. Reading the test tells you which field matters to this behavior.
-4. The spec calls `workspace.open()` and `workspace.invoices.create(draft)`. `WorkspacePage` composes page sections. `InvoiceForm` owns the form's locators and fills the inputs, selects the code, and clicks the Save button.
-5. The test registers `waitForResponse` before it submits. The predicate checks both the route and HTTP method, so the wait ignores the GET that refreshes the ledger. The test verifies the POST status and then checks user-visible amounts with web-first locator assertions.
-6. Ledger Lab parses decimal input to integer cents, applies the rate in basis points, rounds each invoice's tax, and returns the original reference and totals. The test compares the resulting cells with independently chosen values of `$125.00`, `$9.38`, and `$134.38`.
-7. A screenshot is attached through `testInfo.attach`. The fixture signs out during teardown and Playwright closes the context. The HTML reporter displays the actions and the custom reporter records the final outcome and attempt details.
+For a new tax calculation case, submit through `createInvoice` and assert the returned cents. A standard `0.20` USD invoice produces exactly 1.5 cents of tax before rounding, so the response should contain 2 cents of tax and 22 cents total. Each table entry creates its own test. [Tax case table](tests/data/invoices.ts)
 
-### Where new code belongs
+## 3. UI practice map
 
-| Layer | Put this code here | Reason |
+Run one row's file with `npm test -- <spec-path> --project=chromium`. Use `--grep` with part of the test title for a single scenario. The sequences below follow the report steps.
+
+| Scenario | Action sequence and verification | Spec |
 | --- | --- | --- |
-| Spec | Inputs that matter, business steps, and assertions about the outcome | Someone reviewing a test can read the scenario without tracking selector details. |
-| Page or component object | Locators and interactions for a page or cohesive section | A revised button label, form structure, or frame selector has one place to change. |
-| Fixture | Setup and cleanup with a defined lifetime | Tests request the state they need and Playwright manages teardown. |
-| API client | HTTP method, route, encoding, and common setup operations | Reuse request mechanics while leaving contract expectations visible in the spec. |
-| Test data | Factory defaults, expected tax examples, and static CSV fixtures | Inputs are reproducible and parallel workers can make independent changes. |
-| Reporter | Aggregation of test outcomes and evidence metadata | Reporting extends the runner without changing test assertions. |
-| Demo | Product validation, calculations, and browser rendering | The implementation under test lives outside the specification of expected results. |
+| Sign in and out | Open as guest → fill email and password → click Sign in → verify the workspace → click Sign out → revisit the workspace and check the redirect. | [authentication.spec.ts](tests/ui/authentication.spec.ts) |
+| Invalid credentials | Fill an incorrect password → submit → verify the alert and login URL. | [authentication.spec.ts](tests/ui/authentication.spec.ts) |
+| Create a taxable invoice | Fill the labelled fields → `selectOption` for tax → start `waitForResponse` → click Save → verify 201, confirmation, and ledger cells → attach a screenshot. | [invoices.spec.ts](tests/ui/invoices.spec.ts) |
+| Recover from a duplicate | Seed the existing reference → submit it again → verify the conflict → change only the reference with `fill` → save and check the new row. | [invoices.spec.ts](tests/ui/invoices.spec.ts) |
+| Filter the ledger | Seed open and paid invoices → `hover` over the label and verify the tooltip → `check` the settled option → search by customer → `clear` search → `uncheck` and verify the paid row is hidden. | [ledger-filters.spec.ts](tests/ui/ledger-filters.spec.ts) |
+| Record and reconcile a payment | Create an open invoice → dismiss and accept the confirm dialog in turn → check the paid state → `dragTo` Matched payments → reload and verify the stored status. | [payments.spec.ts](tests/ui/payments.spec.ts) |
+| Match with the keyboard | Seed a paid invoice → `press('Enter')` on its Match button → check the matched card and the saved status via the API. | [payments.spec.ts](tests/ui/payments.spec.ts) |
+| Iframe and keyboard submission | Fill the parent form → use `frameLocator` to choose zero-rated tax → verify the parent dropdown → press Enter in Subtotal → verify zero tax in the ledger. | [tax-widgets.spec.ts](tests/ui/tax-widgets.spec.ts) |
+| Open Shadow DOM | Find the policy button by role → click to expand → check visibility and `aria-expanded` → click to collapse. | [tax-widgets.spec.ts](tests/ui/tax-widgets.spec.ts) |
+| New tab | Listen for the next page in the browser context → click Preview → check the new tab's context, invoice details, and total → close it in `finally`. | [browser-contexts.spec.ts](tests/ui/browser-contexts.spec.ts) |
+| Storage state | Capture the signed-in cookies in memory → initialize a second context with them → verify the seeded invoice → verify a fresh guest context redirects → close both contexts. | [browser-contexts.spec.ts](tests/ui/browser-contexts.spec.ts) |
+| Valid CSV upload | Seed a prior row in `beforeEach` → `setInputFiles` on the file input → submit → verify two imports, the quoted name, and the tax amounts. | [documents.spec.ts](tests/ui/documents.spec.ts) |
+| Invalid CSV upload | Choose the file with a bad second row → submit → check the error and verify only the prior row remains. | [documents.spec.ts](tests/ui/documents.spec.ts) |
+| CSV download | Start the download waiter → click Export → `saveAs` in the test's output folder → attach the file → parse and assert the recorded fields. | [documents.spec.ts](tests/ui/documents.spec.ts) |
+| Asynchronous tax report | Seed taxable and zero-rated invoices → click Generate → wait for the ready text with a locator assertion → check the amounts. | [tax-report.spec.ts](tests/ui/tax-report.spec.ts) |
+| Report failure and recovery | Intercept one POST with 503 → click Generate and verify the alert → click again → verify the real report completes. | [tax-report.spec.ts](tests/ui/tax-report.spec.ts) |
 
-A page object here is a TypeScript class that receives a Playwright `Page`. `WorkspacePage` passes that same `Page` to the section objects. A locator getter, such as `TaxPanel.policyButton`, returns a description of how to find an element. Playwright resolves that description when an action or assertion uses it. The row locator scopes a reference lookup to the ledger and matches an exact cell, so ordering and similarly named references can vary.
+## 4. API practice map
 
-Specs use semantic locators such as `getByRole`, `getByLabel`, and scoped text. CSS selectors carry stable application identifiers for the iframe and individual report values. When a production UI has a stable machine identifier and weak user-visible semantics, agree on a `data-testid` with the UI team and use `getByTestId`.
+Use `npm run test:api` or run a single spec with `npm test -- <spec-path> --project=api`.
 
-### TypeScript patterns used in the code
-
-| Pattern | Example in the project | How to read it |
+| Scenario | Request sequence and assertions | Spec |
 | --- | --- | --- |
-| `interface` | `InvoiceInput` in `demo/contracts.ts` | The object needs a reference, customer, subtotal string, and tax code. |
-| String union | `TaxCode = 'STANDARD' \| 'ZERO'` | The compiler accepts either of those string values for a known tax code. |
-| Parameter property | `constructor(private readonly page: Page)` | TypeScript creates the instance field and stores the constructor argument. The field is available inside the class. The readonly modifier preserves the original reference in typed code. |
-| `Partial<T>` | `invoice(overrides: Partial<InvoiceInput>)` | A test can pass only the fields that matter. The spread applies those fields over a new object of defaults. |
-| `Pick<T, ...>` | `InvoiceForm.enterDetails` | The method needs the three form fields. The iframe test selects the tax code separately. |
-| `Promise<T>` and `await` | `AccountingApi.createInvoice` | A promise eventually yields a response. Use `await` before reading the response or proceeding to a dependent action. |
-| Destructuring | `const { api, workspace } = accounting` | Give two fields from the fixture object short local names. |
-| Discriminated union | `TaxJob` in `demo/contracts.ts` | Checking `status === 'ready'` tells the compiler the object has a `report` field. |
-| `unknown` and narrowing | `createInvoice(input: unknown)` | HTTP input has to be checked at runtime before the server can trust field types and allowed values. |
+| Authentication and isolation | Check an anonymous 401. Sign in with POST, verify the HTTP-only cookie, read the session, delete it, and verify revocation. Use two request contexts to prove the same reference can belong to separate ledgers. | [session.spec.ts](tests/api/session.spec.ts) |
+| Invoice creation and validation | POST the rounding and zero-rated examples, then compare cents. Duplicate references return 409 and leave the original readable. Invalid precision returns 422 and a lookup returns 404. | [invoices.spec.ts](tests/api/invoices.spec.ts) |
+| Payments | POST an open invoice, verify early reconciliation fails, repeat a payment PUT, then reconcile and read back the final status. | [payments.spec.ts](tests/api/payments.spec.ts) |
+| CSV contract | POST a valid raw CSV, then GET the export and verify its attachment headers and parsed rows. Malformed and conflicting batches each have a follow-up list request to verify atomicity. | [documents.spec.ts](tests/api/documents.spec.ts) |
+| Tax job snapshot | Submit two invoices, POST a tax job and retain the 202 job ID, add a later invoice, use `expect.poll` on the job GET, then verify the result contains the original two. | [tax-report.spec.ts](tests/api/tax-report.spec.ts) |
 
-A type assertion such as `(await start.json()) as TaxJob` describes what the caller expects. The assertions on HTTP status and response fields validate that expectation at runtime. For a larger public API, add runtime schema checks at the boundaries that need a full contract.
+## 5. TypeScript patterns you will see
 
-### Data, hooks, and parallel execution
-
-The `api` fixture uses Playwright's standalone request fixture. It has its own cookie jar and launches zero browsers. The `accounting` fixture uses the page's request context. Use that fixture when a fast API seed needs to be visible to browser steps.
-
-Both fixtures call `withSession` before `use(api)` and release the session in `finally`. A function given to `use` hands the resource to the dependent test. Work after `await use(...)` is teardown. Playwright creates fixtures only when a test or another requested fixture needs them. The browser can be shared in a worker while contexts and ledgers remain test-scoped.
-
-The CSV import group uses a `beforeEach` hook to seed an existing invoice and open the workspace. The tax report spec uses an `afterEach` hook to attach the last URL when a test has an unexpected status. A worker-scoped fixture suits expensive reusable resources whose state can safely be shared or reset. The ledger belongs to each test because test cases write invoices, payment state, and tax jobs.
-
-The invoice factory creates distinct references. Static fixtures such as `IMPORT-101` can be reused by different tests because each test has a separate book. The API isolation test uses the same reference in two sessions and verifies that each session gets its own result. For a real service, use an isolated tenant, worker account, or test-run namespace, along with ownership-aware cleanup that tolerates partially completed setup.
-
-`fullyParallel` lets tests from the same file run simultaneously. Workers are OS processes within a run. A shard is a slice of the suite that can run in a separate job or machine. Increasing workers can expose saturated CPU, browser memory, or backend connection limits. Run the same cases with one and several workers when you investigate failures that appear only under load.
-
-### HTTP and accounting contracts
-
-| Route | Exercise |
+| Syntax | How to read it |
 | --- | --- |
-| `POST /api/session`, `GET /api/session`, `DELETE /api/session` | Login issues a session, a read checks it, and logout revokes it. |
-| `POST /api/invoices` | A valid invoice returns 201. A duplicate reference returns 409. Invalid decimal data returns 422. |
-| `GET /api/invoices` and `GET /api/invoices/{reference}` | List and read within the authenticated book. |
-| `PUT /api/invoices/{reference}/payment` | Record payment on an open invoice. Repeating the same transition returns the paid invoice. |
-| `PUT /api/invoices/{reference}/reconciliation` | Reconcile a paid invoice. Attempting it on an open invoice returns 409. |
-| `POST /api/imports` | Accept a `text/csv` batch. Validate every row and reference before committing the batch to the book. |
-| `GET /api/exports/invoices.csv` | Return a CSV attachment with headers, cents, tax code, and payment status. |
-| `POST /api/tax-jobs`, `GET /api/tax-jobs/{id}` | Accept a snapshot with 202 and report `pending`. Poll the same job until it reports `ready` and includes the summary. |
+| `import type { Page }` | The compiler uses the import to check types and erases it from the generated JavaScript. |
+| `interface InvoiceInput` | An invoice draft has a reference, customer, decimal subtotal string, and tax code. The server turns the subtotal into cents after validation. |
+| `const { invoiceForm, ledger } = workspace` | Destructuring assigns two properties to local variables with the same names. |
+| `constructor(private readonly page: Page)` | TypeScript stores the argument in a class field. Methods in the class can read it and the reference stays fixed. |
+| `readonly saveButton: Locator` | This is a typed handle for the Save button. The constructor sets it once. Playwright resolves the handle when you click or assert. |
+| `Partial<InvoiceInput>` | The draft factory accepts any subset of invoice fields. The final `...overrides` copies the supplied fields over the defaults. |
+| `Pick<InvoiceInput, 'reference' \| 'customer' \| 'subtotal'>` | `fillDetails` needs those three fields. The spec chooses a tax code with the dropdown or the iframe. |
+| `'accept' \| 'dismiss'` | The union limits the dialog decision to two supported values. Each call specifies which path to take. |
+| `Promise<APIResponse>` and `await` | The request returns a promise of an HTTP response. Await it before checking the status or reading JSON. |
+| `const [download] = await Promise.all([...])` | The first promise listens for the download, the second clicks the link, and both complete before you use the file. Destructuring retains the download result. |
+| `TaxJob` and `job.status === 'ready'` | The pending and ready types share an ID. Only the ready type has `report`, so checking the status lets TypeScript understand when it is available. |
+| `unknown` and `as TaxJob` | Validate external values before using them. A type assertion describes the expected response to the compiler. Status and shape assertions check the real response. |
 
-The illustrative report counts all invoices and sums their tax, including open invoices. It reports taxable subtotal separately from grand total. A standard `125.00` USD invoice produces 938 cents of tax. A standard `0.20` USD invoice produces exactly 1.5 cents before rounding, so the tax is 2 cents. The API test case table includes that boundary, a fraction below half a cent, and a zero-rated invoice.
+Read `tests/fixtures.ts` after you are comfortable with one spec. `base.extend<Fixtures>` adds typed fixtures to Playwright's built-in test. For a concrete example of a typed async callback, follow the `use` argument through `withSignedInApi`, then follow teardown in `finally`.
 
-## Practice the interview scenarios
+## 6. Interview questions to practice
 
-Use the question, speak your answer aloud, then open the mapped implementation and run the smallest relevant spec.
+- **How do you pick a locator?** Start with the role or form label that describes the control. Scope repeated controls to a region or an invoice row, and match that row's reference exactly. Use a stable element ID when the report value has no distinct accessible name. [Invoice form](tests/pages/workspace/invoice-form.ts) · [Invoice ledger](tests/pages/workspace/invoice-ledger.ts)
+- **Where do your assertions go?** Put business expectations in the spec so someone can read the observable outcome. Page objects own the locators and coordinated browser actions. The shared client owns HTTP methods and encoding. [Invoice UI spec](tests/ui/invoices.spec.ts) · [API client](tests/api/accounting-api.ts)
+- **How do you synchronize an action?** Use actionability checks for controls. Use a locator assertion for UI state, `expect.poll` for a changing API state, and an event listener for a response, dialog, download, or tab. Register the event listener before the triggering action. Resolve native dialogs while the click is still pending. [Invoice UI spec](tests/ui/invoices.spec.ts) · [Invoice ledger](tests/pages/workspace/invoice-ledger.ts) · [Tax job API spec](tests/api/tax-report.spec.ts)
+- **What does an iframe change?** Its controls belong to a separate document, so use `frameLocator`. The tax guide sends its selection to the parent form. Assert the resulting parent value and the saved invoice. [Tax widgets](tests/ui/tax-widgets.spec.ts)
+- **How do you handle Shadow DOM?** Role and text locators reach controls inside open shadow roots. For a closed root, test the component's public behavior or agree on an accessible test surface with its owner. [Tax panel](tests/pages/workspace/tax-panel.ts)
+- **How do you handle new tabs and authentication?** A new page shares its context's cookies. Listen on that context when the next page matters. A fresh context has a new cookie jar, which you can initialize with storage state. Keep cookie snapshots out of Git. [Browser contexts](tests/ui/browser-contexts.spec.ts)
+- **How do you verify a file?** Set the file on the input, then submit. For export, register the download event first, check the filename, save into the test's output path, and parse the file. If a control exposes a file chooser, listen for `filechooser` and use `setFiles`. [UI documents](tests/ui/documents.spec.ts) · [CSV API](tests/api/documents.spec.ts)
+- **Why seed through the API?** It makes UI setup quick and repeatable. `page.request` shares cookies with the page, so the seeded data appears in its ledger. A standalone request context gives API-only tests their own cookie jar. [Fixtures](tests/fixtures.ts) · [API sessions](tests/api/session.spec.ts)
+- **Where do fixtures and hooks fit?** A fixture owns a resource and its cleanup. Use `beforeEach` for group setup and `afterEach` for group diagnostics that add context beyond the standard trace. A test-scoped fixture runs for each case and retry, giving every writer its own ledger. [Fixtures](tests/fixtures.ts) · [Import hook](tests/ui/documents.spec.ts)
+- **When should you stub the network?** Make an error reproducible at a defined boundary. The tax report test returns one 503, checks the user feedback, and lets the next request use the real endpoint. The separate success case uses the real endpoint throughout. [Tax report UI spec](tests/ui/tax-report.spec.ts)
+- **Why test via both the UI and API?** UI tests verify what an analyst can do and see. API tests give precise evidence for validation, cents, headers, repeated requests, and atomic writes. The payment journey shows the same state changes at both boundaries. [UI payments](tests/ui/payments.spec.ts) · [API payments](tests/api/payments.spec.ts)
 
-| Common interview question | Answer to practice | Source |
-| --- | --- | --- |
-| How do you structure your UI framework? | Keep business intent and expectations in specs. Put reusable locators and interactions in chosen page sections. Put lifecycle in fixtures and HTTP routes in a client. | `tests/ui/invoices.spec.ts`, `tests/pages/workspace.page.ts` |
-| Why choose `getByRole` and `getByLabel`? | They express the visible or accessible contract. Scope repeated controls to their region, table row, or form. | `tests/pages/ledger-table.ts`, `tests/pages/invoice-form.ts` |
-| How do locator actions handle rendering? | Playwright checks actionability such as visibility and the ability to receive events before it clicks. A web-first assertion re-resolves a locator as it checks the expected result. | `tests/ui/invoices.spec.ts` |
-| How do you wait for a job that completes asynchronously? | Poll the smallest meaningful API field with a deadline. For a user journey, assert the final rendered state. | `tests/api/tax-report.spec.ts`, `tests/ui/tax-report.spec.ts` |
-| What is auto-waiting versus waiting for an event? | Actionability waits for an element to be usable. A domain-specific event wait observes a response, download, tab, or dialog caused by the next action. Register it before the action. | `tests/ui/invoices.spec.ts`, `tests/pages/documents-panel.ts` |
-| How do you automate an iframe? | Identify the iframe by title and use `frameLocator` to locate content inside it. Check the parent result after the child applies the rate. | `tests/pages/invoice-form.ts`, `tests/ui/integrations.spec.ts` |
-| How do you find controls in Shadow DOM? | Use role and text locators to reach controls inside open shadow roots. For a closed root, test the public behavior of the component or use a contract agreed with its owner. | `tests/pages/tax-panel.ts`, `demo/browser/tax-policy.ts` |
-| How do you switch to a new tab? | Listen for `context.waitForEvent('page')` before the click and retain the returned Page. A page-specific `popup` event is another option when the opener is the relevant scope. | `tests/pages/ledger-table.ts`, `tests/ui/navigation.spec.ts` |
-| How do tabs and contexts share authentication? | Tabs in one context share its cookies. A fresh context has a separate cookie jar. Passing a storage-state snapshot initializes a new context with that saved state. | `tests/ui/navigation.spec.ts` |
-| Where would you store reusable auth state? | Use a setup project when reuse is safe. Keep state files outside version control and create separate state per account when tests modify shared server data. This project exercises the snapshot in memory. | `tests/ui/navigation.spec.ts`, `.gitignore` |
-| How do you handle a native dialog? | Register the dialog promise before clicking and accept or dismiss it in the promise handler. An unresolved dialog blocks the click. Check the message and the business outcome. | `tests/pages/ledger-table.ts`, `tests/ui/invoices.spec.ts` |
-| How do you automate uploads? | Set files on the real input through `setInputFiles`. For a UI that only exposes a chooser, register its `filechooser` event before clicking and call `setFiles`. | `tests/pages/documents-panel.ts`, `tests/data/files` |
-| What should a download test verify? | Wait for the download event, assert the filename and successful completion, and parse its contents. Save it to the test's own output path so workers have independent files. | `tests/support/download.ts`, `tests/ui/documents.spec.ts` |
-| How do you exercise keyboard paths and drag-and-drop? | Use locator `press` for the accessible keyboard path and `dragTo` for native drag-and-drop. Check that both paths reach the same persisted state. | `tests/ui/integrations.spec.ts`, `tests/ui/reconciliation.spec.ts` |
-| When do you mock the network? | Inject a failure that would be hard to reproduce reliably, then verify error and recovery behavior. Preserve a separate real-service success case. | `tests/ui/tax-report.spec.ts` |
-| How do you seed data without a long UI setup? | Call the setup API in the same cookie jar used by the browser. Keep a dedicated UI scenario for the behavior skipped during seeding. | `tests/support/fixtures.ts`, `tests/ui/reconciliation.spec.ts` |
-| What belongs in fixtures and hooks? | Put reusable, scoped dependencies with teardown in fixtures. Use hooks for setup or diagnostics shared by a clear group of tests. | `tests/support/fixtures.ts`, `tests/ui/documents.spec.ts`, `tests/ui/tax-report.spec.ts` |
-| How would you debug a test that fails only in CI? | Open the failed project's trace and compare DOM snapshots, network responses, timing, data, browser version, and worker count. Reproduce with the same project and retry settings. | `playwright.config.ts`, `.github/workflows/playwright.yml` |
-| How do you keep failed retries visible? | Use Playwright's final outcome to recognize flaky cases, keep their first failure artifacts, and fail the regular quality gate when any case becomes flaky. | `playwright.config.ts`, `tests/reporters/run-summary.ts` |
-| When do you use a custom reporter? | Emit metadata a team dashboard or CI parser needs. Use the built-in HTML view for debugging and JUnit for established consumers. | `tests/reporters/run-summary.ts` |
-| What does good API coverage add here? | It tests precise currency boundaries, status transitions, idempotence, invalid data, batch atomicity, and a job snapshot with direct HTTP assertions. | `tests/api` |
-| Why keep expected totals in test data? | A test that calculates expected values with the app's tax function can repeat the same defect. Independent examples give the assertion its own ground truth. | `tests/data/invoices.ts`, `demo/book.ts` |
+## 7. Diagnose a failure and run a retry
 
-### Work through a flaky failure
+1. Open the failed project in the HTML report. Start at the first failed step. Check the locator, DOM snapshots, and network request in the trace.
+2. Rerun the same test on that browser. Use `--debug` to step through it and `--repeat-each=3 --retries=0` to test whether the failure repeats. Compare one worker with several workers if it appears under load.
+3. Run `npm run test:retry-demo`. Attempt zero creates an invoice and deliberately fails. Attempt one checks that its new ledger is empty, then creates the same reference and passes.
+4. Compare the two attempts in `reports/retry-demo.json`. The `workerIndex` changes when Playwright replaces a failed worker. The `parallelIndex` identifies the worker slot and can stay the same. Open `npx playwright show-report playwright-report-retry` to see the failure screenshot and trace.
 
-1. Run `npm run test:retry-demo`. The exercise first records an invoice and deliberately fails on attempt zero. It then proves there is an empty ledger in the new worker and passes on retry one. The exercise command reports one flaky result and exits successfully.
-2. Open `reports/retry-demo.json`. Compare `retry`, `workerIndex`, and `parallelIndex`. A retry uses a fresh worker process and a new test context. The parallel slot can stay the same.
-3. Run `npx playwright show-report playwright-report-retry`. Expand the initial attempt. Open its trace and screenshot to see the invoice present before the intentional failure.
-4. Take the same approach to real intermittent failures. Reproduce with `--repeat-each` and `--retries=0`, identify the missing readiness signal or shared state, and rerun in parallel after fixing it.
+The regular suite uses web-first waits and fails its quality gate for any test that passes only on retry. CI checks the build on Windows and Linux, then runs the four test projects independently on Ubuntu. Find HTML, JUnit, and the per-attempt JSON summary in the run artifacts. To split a large project across machines, assign each job a shard such as `--shard=1/2` or `--shard=2/2`. For concurrent local runs, use separate checkouts and ports so each run owns its reports.
 
-Prefer waiting for a state change such as a dialog, an API response, or a visible row. A fixed delay makes a fast run slower and can still fail under load. Set timeouts according to an expected service or UI contract. The application polls its report status, and the tests synchronize on the resulting state.
-
-### Use Codegen and AI as review tools
-
-Start `npm run demo` in one terminal. In another, run `npx playwright codegen http://127.0.0.1:4173/login` and record a zero-rated invoice. Compare the generated locators with `InvoiceForm`. Keep the role and label locators and express the business assertions explicitly. Stop the standalone server before running the generated or refactored spec in the framework.
-
-For an AI-assisted drill, share the synthetic invoice API spec, the data factory, and the tax input contract with your preferred coding assistant. Try this prompt.
-
-> Suggest three independent tax-boundary tests for this demo. Show the subtotal, tax code, expected cents, and calculation by hand. Propose the smallest edit to the typed case table. Preserve per-test isolation and use the real local API. Explain how I can verify each expectation.
-
-Review the output against the app contract. Calculate the expected values independently, inspect any new locators or waits, and run `npm run check` and `npm test -- --grep @tax`. The suite runs with deterministic fixtures and requires zero AI credentials. Playwright also exposes optional planner, generator, and healer agents through `npx playwright init-agents --loop=vscode --project=chromium`. Try them on a practice branch and review generated changes before merging. [Playwright Test Agents](https://playwright.dev/docs/test-agents)
-
-### Exercises for a live coding round
-
-1. **Boundary value**. In the tax case table, add a standard `0.07` USD invoice. Predict 1 cent of tax and 8 cents total. Run only the API project with `--grep @tax`.
-2. **Observable UI state**. Extend the duplicate reference scenario to verify the form still contains the entered customer before correction. Keep the locator in `InvoiceForm` and the business assertion in the spec.
-3. **Race condition**. Explain what could happen if the download event listener were registered after the click. Use the trace and the existing implementation to walk through the event order.
-4. **Parallel safety**. Add a fixed reference in two independent tests and run both using four workers. Explain why both can create the same reference and how a shared staging tenant would change your approach.
-5. **Service degradation**. Add a case that simulates a response failure for one specific request. Describe what you would still test against the real endpoint and how you would tell the two kinds of evidence apart in CI.
-
-## CI, troubleshooting, and readiness review
-
-GitHub Actions triggers on pushes to `main`, pull requests, and manual runs. The Windows and Ubuntu quality jobs use the Node version from `.nvmrc` and install the locked development dependencies with `npm ci --include=dev`. They check TypeScript and lint and build the demo. After both pass, a four-job matrix runs the API and the three browser projects independently on Ubuntu. The browser jobs install their corresponding Linux libraries. A failing test job leaves the other test projects running. The workflow uploads HTML, JUnit, custom summary, and test output for 14 days. Workflow permissions are read-only for repository contents and the Actions steps use pinned revisions.
-
-| Symptom | Check and next action |
+| Symptom | Next check |
 | --- | --- |
-| npm reports a Node engine mismatch | Run `node --version` in the same VS Code terminal that runs npm. Select Node 24 and repeat `npm ci --include=dev`. |
-| VS Code reports `TS7031` or `TS7006` on test fixtures or `TS2307` on `@playwright/test` | Run **Install and check project** from the repository root. Playwright's dependency supplies the callback types that TypeScript uses for `page` and other fixtures. Select the workspace TypeScript version, then restart the TypeScript server if the editor still shows stale errors. |
-| Playwright cannot find a browser executable | Run the browser installation with the same checked-out Playwright version. A browser cache from a different version can be missing the required build. |
-| A Linux browser reports missing shared libraries | Run `npx playwright install --with-deps <browser>` on a supported distro. Confirm the listed system packages can be installed on that machine. |
-| Playwright says the health URL is occupied | Stop the other demo or use an unused `ACCOUNTING_PORT`. Each run starts a fresh server by design. |
-| An invoice seeded by an API is absent in a browser | Ensure the API call used `page.request` from that test's context. Check the list request and response in the trace. |
-| A new-tab, upload, or dialog test stalls | Check the event listener order and confirm the click, correct context, or input is the one that emits the event. |
-| An assertion passes locally but fails in CI | Read the failed attempt in HTML, inspect the trace, and compare projects and test data. Repeat with the CI browser and worker count. |
+| Missing fixture types in VS Code | Install the development dependencies with the setup task and select the workspace TypeScript version. Restart the TS server if the errors remain. |
+| Browser executable or libraries are missing | Install the matching engine with `npx playwright install <browser>`. On supported Linux releases use `--with-deps` when system libraries are missing. |
+| Health URL is occupied | Stop the manual server or set a different `ACCOUNTING_PORT`. The demo and Playwright read the same setting. |
+| A seeded invoice is absent in the UI | Check whether setup used the `signedIn.api` fixture and look at the browser's ledger GET in the trace. |
+| An event wait timed out | Check that the bound page or context is the one that triggers the event and that the listener starts before the click. |
 
-### Review before adopting the framework
+## 8. Try a live-coding change
 
-- **Business coverage**. The suite verifies authentication, invoice totals, rounding, duplicate handling, reconciliation, import atomicity, export contents, and asynchronous report snapshots through real browser or HTTP boundaries.
-- **Isolation**. Per-test cookie jars and session-specific books support parallel runs. Generated references and per-test artifact paths reduce collisions. The retry exercise demonstrates that setup can be repeated after a failure.
-- **Maintainability**. Strict TypeScript, lint rules, scoped page objects, named business steps, focused fixtures, and typed data provide a reviewable starting point.
-- **Operations**. The CI matrix separates browser failures, installs the matching engines and Linux libraries, and retains diagnostics. Web-first assertions, explicit event waits, bounded polling, and the flaky-test gate make instability visible.
-- **Adopting it against a company sandbox**. Map the demo's contracts to the actual application, provision dedicated accounts and synthetic data, set access controls and retention for reports, and size browser workers according to service capacity. Keep financial expectations tied to independently verified product rules. The included demo uses one process, test-only authentication, in-memory data, and illustrative U.S. dollar values.
+1. **Add a rounding example.** Add a standard `0.07` USD example to the case table. Predict 1 cent of tax and 8 cents total. Run it with `npm test -- --project=api --grep @tax`.
+2. **Practice a negative assertion.** Extend the duplicate-invoice case to check the customer field retains its value after rejection. Place the locator in the form object and the assertion in the scenario.
+3. **Explain an event race.** Use the download trace to explain why a listener started after the click can miss the event. Then explain why a confirm dialog must be resolved before a click can finish.
+4. **Review generated code.** Start `npm run demo` and record a zero-rated invoice with `npx playwright codegen http://127.0.0.1:4173/login`. Ask a coding assistant to propose one independent tax boundary and explain the expected cents. Check the calculation, selectors, and waits yourself, then run `npm run check` and the affected test. Playwright also provides optional planner, generator, and healer agents for a practice branch. [Playwright Test Agents](https://playwright.dev/docs/test-agents)
 
-### Verification performed
+For an application sandbox, keep the test layers and replace the demo's account setup and API contracts with the sandbox's real equivalents. Provision isolated test accounts and synthetic records, and review access and retention for report artifacts. The included demo uses illustrative tax rules and process-local data.
 
-The local checks ran on Debian 13 Linux with Node 24.22.3 and Playwright 1.65.1. Browser startup in the managed workspace used task-local Linux libraries for WebKit and Firefox launch settings for the workspace's filesystem and namespace restrictions.
+## References
 
-| Check | Observed result |
-| --- | --- |
-| `npm run check` | Strict TypeScript and ESLint passed. |
-| `npm test` | 61 passed. The API project ran 13 cases, and each browser ran all 16 UI scenarios. |
-| `npm test -- --repeat-each=3 --workers=4 --retries=0` | 183 passed with zero retried, skipped, or flaky cases. |
-| `npm run test:retry-demo` | The intentional first failure captured a screenshot and trace. The retry passed in a different worker with a fresh ledger. |
-| Reporting review | HTML rendered the screenshot and CSV attachments. JUnit and the custom JSON report agreed on total tests and outcomes. |
-| CI and dependency checks | The workflow passed actionlint. The npm audit found zero known vulnerabilities at review time. |
-
-### Source references
-
-- Playwright fixture lifecycle and per-context browser state. [Test fixtures](https://playwright.dev/docs/test-fixtures) · [Browser contexts](https://playwright.dev/docs/browser-contexts)
-- Trace diagnosis and evidence collection. [Trace Viewer](https://playwright.dev/docs/trace-viewer) · [Reporters](https://playwright.dev/docs/test-reporters)
-- TypeScript object shapes and safe checks. [Object Types](https://www.typescriptlang.org/docs/handbook/2/objects.html) · [Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)
+- Fixture lifetime and browser isolation. [Playwright test fixtures](https://playwright.dev/docs/test-fixtures) · [Browser contexts](https://playwright.dev/docs/browser-contexts)
+- Finding controls and waiting for results. [Locators](https://playwright.dev/docs/locators) · [Assertions](https://playwright.dev/docs/test-assertions)
+- Test evidence. [Trace Viewer](https://playwright.dev/docs/trace-viewer) · [Reporters](https://playwright.dev/docs/test-reporters)
+- TypeScript types and runtime checks. [Object types](https://www.typescriptlang.org/docs/handbook/2/objects.html) · [Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)

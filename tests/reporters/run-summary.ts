@@ -3,18 +3,21 @@ import { dirname } from 'node:path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase } from '@playwright/test/reporter';
 
 type Outcome = ReturnType<TestCase['outcome']>;
-type SummaryOptions = { outputFile?: string };
 
 export default class RunSummary implements Reporter {
   private suite?: Suite;
+  private readonly outputFile: string;
 
-  constructor(private readonly options: SummaryOptions = {}) {}
+  constructor(options: { outputFile?: string } = {}) {
+    this.outputFile = options.outputFile ?? 'reports/run-summary.json';
+  }
 
   onBegin(_config: FullConfig, suite: Suite): void {
     this.suite = suite;
   }
 
   async onEnd(result: FullResult): Promise<void> {
+    // Outcomes are final here, so the summary distinguishes flaky tests from individual failed attempts.
     const counts: Record<Outcome, number> = { expected: 0, unexpected: 0, flaky: 0, skipped: 0 };
     const tests = (this.suite?.allTests() ?? []).map((test) => {
       const outcome = test.outcome();
@@ -43,8 +46,7 @@ export default class RunSummary implements Reporter {
       counts,
       tests,
     };
-    const outputFile = this.options.outputFile ?? 'reports/run-summary.json';
-    await mkdir(dirname(outputFile), { recursive: true });
-    await writeFile(outputFile, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    await mkdir(dirname(this.outputFile), { recursive: true });
+    await writeFile(this.outputFile, JSON.stringify(report, null, 2) + '\n', 'utf8');
   }
 }

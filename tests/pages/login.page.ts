@@ -1,15 +1,13 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Credentials } from '../../demo/contracts';
 
 export class LoginPage {
-  constructor(private readonly page: Page) {}
+  readonly heading: Locator;
+  readonly error: Locator;
 
-  get heading() {
-    return this.page.getByRole('heading', { name: 'Sign in to your ledger' });
-  }
-
-  get error() {
-    return this.page.getByRole('alert');
+  constructor(private readonly page: Page) {
+    this.heading = page.getByRole('heading', { name: 'Sign in to your ledger' });
+    this.error = page.getByRole('alert');
   }
 
   async open(): Promise<void> {
