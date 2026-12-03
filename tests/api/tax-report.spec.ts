@@ -1,11 +1,16 @@
+/**
+ * Practice POST for an asynchronous job, expect.poll on its GET, and checking that the
+ * result uses the original invoice set.
+ */
+
 import type { TaxJob } from '../../demo/contracts';
-import { invoiceDraft } from '../data/invoices';
+import { newInvoiceData } from '../data/invoices';
 import { expect, test } from '../fixtures';
 
-test('completes an asynchronous report for the ledger snapshot at submission', { tag: '@tax' }, async ({ api }) => {
-  await test.step('Seed one taxable and one zero-rated invoice', async () => {
-    await api.seedInvoice(invoiceDraft({ subtotal: '100.00' }));
-    await api.seedInvoice(invoiceDraft({ subtotal: '50.00', taxCode: 'ZERO' }));
+test('POST tax report returns 202 and polling GET verifies the original invoice totals', { tag: '@tax' }, async ({ api }) => {
+  await test.step('Create one taxable and one zero-rated invoice', async () => {
+    await api.createTestInvoice(newInvoiceData({ subtotal: '100.00' }));
+    await api.createTestInvoice(newInvoiceData({ subtotal: '50.00', taxCode: 'ZERO' }));
   });
 
   const jobId = await test.step('Start the report and retain its pending job ID', async () => {
@@ -16,8 +21,8 @@ test('completes an asynchronous report for the ledger snapshot at submission', {
     return job.id;
   });
 
-  await test.step('Add another invoice after the snapshot was taken', async () => {
-    await api.seedInvoice(invoiceDraft({ subtotal: '200.00' }));
+  await test.step('Add another invoice after starting the report', async () => {
+    await api.createTestInvoice(newInvoiceData({ subtotal: '200.00' }));
   });
 
   await test.step('Poll the job until it is ready', async () => {

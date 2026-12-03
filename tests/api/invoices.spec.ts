@@ -1,19 +1,24 @@
-import { invoiceDraft, taxCases } from '../data/invoices';
+/**
+ * Practice POST and GET with a table of tax examples. Check status, amount fields, and
+ * follow-up reads after rejected requests.
+ */
+
+import { newInvoiceData, taxCases } from '../data/invoices';
 import { expect, test } from '../fixtures';
 
 // Playwright registers a separate test for each tax example in the table.
 for (const { name, input, expected } of taxCases) {
-  test(`calculates invoice totals for ${name}`, { tag: '@tax' }, async ({ api }) => {
-    const draft = invoiceDraft(input);
+  test(`POST invoice returns 201 and correct cents for ${name}`, { tag: '@tax' }, async ({ api }) => {
+    const invoiceData = newInvoiceData(input);
 
-    const response = await test.step('Create the invoice through the API', () => api.createInvoice(draft));
+    const response = await test.step('Create the invoice through the API', () => api.createInvoice(invoiceData));
 
     await test.step('Verify HTTP 201 and the independently calculated cents', async () => {
       expect(response.status()).toBe(201);
       expect(await response.json()).toMatchObject({
-        reference: draft.reference,
-        customer: draft.customer,
-        taxCode: draft.taxCode,
+        reference: invoiceData.reference,
+        customer: invoiceData.customer,
+        taxCode: invoiceData.taxCode,
         status: 'Open',
         ...expected,
       });
@@ -21,10 +26,10 @@ for (const { name, input, expected } of taxCases) {
   });
 }
 
-test('rejects a duplicate reference and preserves the original invoice', async ({ api }) => {
-  const original = await test.step('Save an invoice that already owns the reference', () => api.seedInvoice(invoiceDraft()));
+test('POST duplicate invoice returns 409 and GET returns the original invoice', async ({ api }) => {
+  const original = await test.step('Save an invoice that already owns the reference', () => api.createTestInvoice(newInvoiceData()));
 
-  const duplicate = invoiceDraft({
+  const duplicate = newInvoiceData({
     reference: original.reference,
     customer: 'Different Customer',
   });
@@ -42,11 +47,11 @@ test('rejects a duplicate reference and preserves the original invoice', async (
   });
 });
 
-test('rejects more than two currency decimals without creating an invoice', async ({ api }) => {
-  const draft = invoiceDraft({ subtotal: '12.345' });
+test('POST invoice with extra decimals returns 422 and GET returns 404', async ({ api }) => {
+  const invoiceData = newInvoiceData({ subtotal: '12.345' });
 
   await test.step('Submit the invalid subtotal and verify the HTTP 422 response', async () => {
-    const response = await api.createInvoice(draft);
+    const response = await api.createInvoice(invoiceData);
     expect(response.status()).toBe(422);
     expect(await response.json()).toEqual({
       error: 'Subtotal must be a positive USD amount with at most two decimal places.',
@@ -54,7 +59,7 @@ test('rejects more than two currency decimals without creating an invoice', asyn
   });
 
   await test.step('Look up the rejected reference and expect HTTP 404', async () => {
-    const response = await api.getInvoice(draft.reference);
+    const response = await api.getInvoice(invoiceData.reference);
     expect(response.status()).toBe(404);
   });
 });

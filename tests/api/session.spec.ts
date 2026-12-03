@@ -1,9 +1,14 @@
+/**
+ * Practice GET, POST, and DELETE for cookie-based sessions. Check 401, HttpOnly, logout,
+ * and separate request contexts.
+ */
+
 import { demoCredentials } from '../../demo/contracts';
-import { invoiceDraft } from '../data/invoices';
+import { newInvoiceData } from '../data/invoices';
 import { expect, test } from '../fixtures';
 import { AccountingApi } from './accounting-api';
 
-test('requires a session to read invoices', { tag: '@smoke' }, async ({ request }) => {
+test('GET invoices without a session returns 401 and a sign-in message', { tag: '@smoke' }, async ({ request }) => {
   const anonymous = new AccountingApi(request);
   const response = await anonymous.listInvoices();
 
@@ -11,7 +16,7 @@ test('requires a session to read invoices', { tag: '@smoke' }, async ({ request 
   expect(await response.json()).toEqual({ error: 'Sign in to access your ledger.' });
 });
 
-test('creates an authenticated cookie and revokes it on logout', async ({ request }) => {
+test('POST session sets an HttpOnly cookie and DELETE makes the next GET return 401', async ({ request }) => {
   const client = new AccountingApi(request);
 
   await test.step('Sign in and verify the session cookie', async () => {
@@ -34,10 +39,10 @@ test('creates an authenticated cookie and revokes it on logout', async ({ reques
   });
 });
 
-test('keeps ledgers separate across two API request contexts', async ({ api, playwright, baseURL }) => {
-  const draft = invoiceDraft({ reference: 'SAME-REF' });
+test('Separate API request contexts can reuse a reference without sharing invoices', async ({ api, playwright, baseURL }) => {
+  const invoiceData = newInvoiceData({ reference: 'SAME-REF' });
 
-  const original = await test.step('Save the reference in the first session', () => api.seedInvoice(draft));
+  const original = await test.step('Save the reference in the first session', () => api.createTestInvoice(invoiceData));
 
   // A standalone request context has a separate cookie jar, even with the same credentials.
   const secondRequest = await playwright.request.newContext({ baseURL });
@@ -53,10 +58,10 @@ test('keeps ledgers separate across two API request contexts', async ({ api, pla
     });
 
     await test.step('Reuse the same reference and check that the first ledger is unchanged', async () => {
-      const independent = await secondApi.seedInvoice({ ...draft, customer: 'Separate Ledger' });
+      const independent = await secondApi.createTestInvoice({ ...invoiceData, customer: 'Separate Ledger' });
       expect(independent.customer).toBe('Separate Ledger');
 
-      const saved = await api.getInvoice(draft.reference);
+      const saved = await api.getInvoice(invoiceData.reference);
       expect(saved.status()).toBe(200);
       expect(await saved.json()).toEqual(original);
     });

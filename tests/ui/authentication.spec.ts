@@ -1,9 +1,14 @@
+/**
+ * Practice a guest login with labelled fields, form submission, URL assertions, and a
+ * visible error alert.
+ */
+
 import { expect, test } from '@playwright/test';
 import { demoCredentials } from '../../demo/contracts';
 import { LoginPage } from '../pages/login.page';
 import { WorkspacePage } from '../pages/workspace.page';
 
-test('an analyst signs in and signs out through the UI', { tag: '@smoke' }, async ({ page }) => {
+test('Login form and URL assertions verify sign-in, sign-out, and the protected-page redirect', { tag: '@smoke' }, async ({ page }) => {
   const login = new LoginPage(page);
   const workspace = new WorkspacePage(page);
 
@@ -26,7 +31,7 @@ test('an analyst signs in and signs out through the UI', { tag: '@smoke' }, asyn
   });
 });
 
-test('invalid credentials show a message and leave the analyst signed out', async ({ page }) => {
+test('Invalid password shows a form alert and keeps the login URL', async ({ page }) => {
   const login = new LoginPage(page);
 
   await test.step('Submit the login form with an incorrect password', async () => {

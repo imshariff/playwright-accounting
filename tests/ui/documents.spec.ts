@@ -1,6 +1,11 @@
+/**
+ * Practice setInputFiles, a beforeEach setup hook, and the download event. Check import
+ * errors and parse the exported CSV.
+ */
+
 import { readFile } from 'node:fs/promises';
 import { parse } from 'csv/sync';
-import { csvFiles, invoiceDraft } from '../data/invoices';
+import { csvFiles, newInvoiceData } from '../data/invoices';
 import { expect, test } from '../fixtures';
 
 test.describe('CSV import', () => {
@@ -8,12 +13,12 @@ test.describe('CSV import', () => {
 
   // Both import scenarios need a starting row so they can verify what the import changed.
   test.beforeEach(async ({ signedIn }) => {
-    await signedIn.api.seedInvoice(invoiceDraft({ reference: existingReference }));
+    await signedIn.api.createTestInvoice(newInvoiceData({ reference: existingReference }));
     await signedIn.workspace.open();
   });
 
-  test('uploads invoices with quoted customer names and mixed tax codes', { tag: '@files' }, async ({ signedIn }) => {
-    const { documents, ledger } = signedIn.workspace;
+  test('File upload with setInputFiles adds invoice rows with the expected tax and quoted name', { tag: '@files' }, async ({ signedIn }) => {
+    const { documents, invoiceTable } = signedIn.workspace;
 
     await test.step('Choose the valid CSV and submit it', async () => {
       await documents.fileInput.setInputFiles(csvFiles.validImport);
@@ -22,16 +27,16 @@ test.describe('CSV import', () => {
     });
 
     await test.step('Verify both imported records and the original invoice in the ledger', async () => {
-      await expect(ledger.summary).toHaveText('3 invoices shown.');
-      await expect(ledger.row(existingReference)).toBeVisible();
-      await expect(ledger.row('IMPORT-101')).toContainText('Maple, Inc.');
-      await expect(ledger.row('IMPORT-101').getByRole('cell', { name: '$107.50', exact: true })).toBeVisible();
-      await expect(ledger.row('IMPORT-102').getByRole('cell', { name: '$0.00', exact: true })).toBeVisible();
+      await expect(invoiceTable.invoiceCount).toHaveText('3 invoices shown.');
+      await expect(invoiceTable.invoiceRow(existingReference)).toBeVisible();
+      await expect(invoiceTable.invoiceRow('IMPORT-101')).toContainText('Maple, Inc.');
+      await expect(invoiceTable.invoiceRow('IMPORT-101').getByRole('cell', { name: '$107.50', exact: true })).toBeVisible();
+      await expect(invoiceTable.invoiceRow('IMPORT-102').getByRole('cell', { name: '$0.00', exact: true })).toBeVisible();
     });
   });
 
-  test('shows an import error and keeps the prior ledger intact', { tag: '@files' }, async ({ signedIn }) => {
-    const { documents, ledger } = signedIn.workspace;
+  test('Invalid CSV upload shows an alert and keeps the original invoice row', { tag: '@files' }, async ({ signedIn }) => {
+    const { documents, invoiceTable } = signedIn.workspace;
 
     await test.step('Choose the CSV with an invalid subtotal and submit it', async () => {
       await documents.fileInput.setInputFiles(csvFiles.invalidImport);
@@ -40,23 +45,24 @@ test.describe('CSV import', () => {
     });
 
     await test.step('Verify the existing ledger survived and no partial batch was inserted', async () => {
-      await expect(ledger.summary).toHaveText('1 invoice shown.');
-      await expect(ledger.row(existingReference)).toBeVisible();
-      await expect(ledger.row('IMPORT-201')).toHaveCount(0);
+      await expect(invoiceTable.invoiceCount).toHaveText('1 invoice shown.');
+      await expect(invoiceTable.invoiceRow(existingReference)).toBeVisible();
+      await expect(invoiceTable.invoiceRow('IMPORT-201')).toHaveCount(0);
     });
   });
 });
 
-test('downloads an invoice CSV with the expected schema and values', { tag: '@files' }, async ({ page, signedIn }, testInfo) => {
+test('Download event saves the invoice CSV with the expected file name and rows', { tag: '@files' }, async ({ page, signedIn }, testInfo) => {
   const { api, workspace } = signedIn;
-  const draft = invoiceDraft({ customer: 'Maple, Inc.', subtotal: '100.00' });
+  const invoiceData = newInvoiceData({ customer: 'Maple, Inc.', subtotal: '100.00' });
 
-  await test.step('Seed the invoice that will appear in the export', async () => {
-    await api.seedInvoice(draft);
+  await test.step('Create the invoice that will appear in the export', async () => {
+    await api.createTestInvoice(invoiceData);
     await workspace.open();
   });
 
   const download = await test.step('Wait for a download while clicking the export link', async () => {
+    // Register the file event before clicking the export link.
     const [file] = await Promise.all([
       page.waitForEvent('download'),
       workspace.documents.downloadLink.click(),
@@ -76,7 +82,7 @@ test('downloads an invoice CSV with the expected schema and values', { tag: '@fi
     const csv = await readFile(destination, 'utf8');
     const rows: unknown = parse(csv, { columns: true, skip_empty_lines: true });
     expect(rows).toEqual([{
-      reference: draft.reference,
+      reference: invoiceData.reference,
       customer: 'Maple, Inc.',
       subtotalCents: '10000',
       taxCode: 'STANDARD',

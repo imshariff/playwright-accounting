@@ -7,6 +7,7 @@ const baseURL = `http://127.0.0.1:${accountingPort()}`;
 export default defineConfig({
   testMatch: '**/*.spec.ts',
   outputDir: 'test-results',
+  // Workers run tests in parallel within one run. --shard splits a project across separate runs.
   fullyParallel: true,
   workers: isCI ? 2 : 4,
   retries: isCI ? 1 : 0,

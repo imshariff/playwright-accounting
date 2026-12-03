@@ -1,13 +1,18 @@
-import { invoiceDraft } from '../data/invoices';
+/**
+ * Practice waiting for a ready message and using a one-time route stub to check how the UI
+ * recovers from HTTP 503.
+ */
+
+import { newInvoiceData } from '../data/invoices';
 import { expect, test } from '../fixtures';
 
-test('generates an asynchronous sales-tax report for mixed invoice types', { tag: '@tax' }, async ({ signedIn }) => {
+test('Wait for the report ready message and verify tax and invoice totals', { tag: '@tax' }, async ({ signedIn }) => {
   const { api, workspace } = signedIn;
   const { tax } = workspace;
 
-  await test.step('Seed one taxable and one zero-rated invoice', async () => {
-    await api.seedInvoice(invoiceDraft({ subtotal: '100.00' }));
-    await api.seedInvoice(invoiceDraft({ subtotal: '50.00', taxCode: 'ZERO' }));
+  await test.step('Create one taxable and one zero-rated invoice', async () => {
+    await api.createTestInvoice(newInvoiceData({ subtotal: '100.00' }));
+    await api.createTestInvoice(newInvoiceData({ subtotal: '50.00', taxCode: 'ZERO' }));
     await workspace.open();
   });
 
@@ -23,12 +28,12 @@ test('generates an asynchronous sales-tax report for mixed invoice types', { tag
   });
 });
 
-test('shows a service error and builds the report after the analyst retries', { tag: '@tax' }, async ({ page, signedIn }) => {
+test('Stub one HTTP 503 with page.route and verify the next report succeeds', { tag: '@tax' }, async ({ page, signedIn }) => {
   const { api, workspace } = signedIn;
   const { tax } = workspace;
 
   await test.step('Prepare an invoice and fail the next report request with 503', async () => {
-    await api.seedInvoice(invoiceDraft({ subtotal: '100.00' }));
+    await api.createTestInvoice(newInvoiceData({ subtotal: '100.00' }));
     // A one-shot route makes the error repeatable while the retry reaches the real server.
     await page.route('**/api/tax-jobs', (route) => route.fulfill({
       status: 503,

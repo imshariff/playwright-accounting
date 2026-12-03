@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { InvoiceInput } from '../../demo/contracts';
 
-// Each call returns a fresh draft. Tests override only the fields important to the scenario.
-export function invoiceDraft(overrides: Partial<InvoiceInput> = {}): InvoiceInput {
+// Each call returns fresh invoice data. Tests override only the fields important to the scenario.
+export function newInvoiceData(overrides: Partial<InvoiceInput> = {}): InvoiceInput {
   return {
     reference: `INV-${randomUUID().slice(0, 12).toUpperCase()}`,
     customer: 'Northwind Studio',
@@ -24,7 +24,7 @@ type TaxCase = {
   expected: { subtotalCents: number; taxCents: number; totalCents: number };
 };
 
-// The expected cents are independent examples so a bug in the app's calculation cannot change the oracle.
+// The expected cents are independent examples so the test can catch mistakes in the app calculation.
 export const taxCases: TaxCase[] = [
   {
     name: 'a standard invoice',
@@ -32,12 +32,12 @@ export const taxCases: TaxCase[] = [
     expected: { subtotalCents: 12_500, taxCents: 938, totalCents: 13_438 },
   },
   {
-    name: 'tax of exactly half a cent',
+    name: 'a half-cent rounded up',
     input: { subtotal: '0.20', taxCode: 'STANDARD' },
     expected: { subtotalCents: 20, taxCents: 2, totalCents: 22 },
   },
   {
-    name: 'tax with a fraction below half a cent',
+    name: 'tax below half a cent',
     input: { subtotal: '0.06', taxCode: 'STANDARD' },
     expected: { subtotalCents: 6, taxCents: 0, totalCents: 6 },
   },

@@ -8,7 +8,7 @@ export class InvoiceForm {
   readonly saveButton: Locator;
   readonly message: Locator;
   readonly error: Locator;
-  readonly appliedRate: Locator;
+  readonly rateAppliedMessage: Locator;
 
   private readonly customer: Locator;
   private readonly browseRates: Locator;
@@ -25,20 +25,20 @@ export class InvoiceForm {
     this.saveButton = form.getByRole('button', { name: 'Save invoice' });
     this.message = form.getByRole('status');
     this.error = form.getByRole('alert');
-    this.appliedRate = section.getByRole('status').filter({ hasText: /^Applied / });
+    this.rateAppliedMessage = section.getByRole('status').filter({ hasText: /^Applied / });
 
     this.browseRates = section.getByText('Browse tax rates', { exact: true });
     this.rateGuide = section.frameLocator('iframe[title="Tax rate guide"]');
   }
 
-  // The tests choose the tax code separately so they can use the dropdown or the iframe.
-  async fillDetails(input: Pick<InvoiceInput, 'reference' | 'customer' | 'subtotal'>): Promise<void> {
+  // Pick keeps the three fields this method needs. Await each fill before moving to the next field.
+  async fillInvoiceFields(input: Pick<InvoiceInput, 'reference' | 'customer' | 'subtotal'>): Promise<void> {
     await this.reference.fill(input.reference);
     await this.customer.fill(input.customer);
     await this.subtotal.fill(input.subtotal);
   }
 
-  async chooseRateInFrame(code: TaxCode): Promise<void> {
+  async chooseTaxRateInFrame(code: TaxCode): Promise<void> {
     await this.browseRates.click();
     const buttonName = code === 'ZERO' ? 'Use zero-rated (0%)' : 'Use standard (7.5%)';
     // The picker lives in a separate document, so scope the click to its frame.

@@ -8,34 +8,40 @@ type Fixtures = {
   signedIn: { api: AccountingApi; workspace: WorkspacePage };
 };
 
-async function withSignedInApi(
-  request: APIRequestContext,
-  use: (api: AccountingApi) => Promise<void>,
-): Promise<void> {
+async function openTestSession(request: APIRequestContext): Promise<AccountingApi> {
   const api = new AccountingApi(request);
   const login = await api.signIn(demoCredentials);
-  expect(login.status(), 'Open a test ledger').toBe(201);
+  expect(login.status(), 'Open a test session').toBe(201);
+  return api;
+}
 
-  try {
-    // Playwright runs the dependent test during use(). Keep its session active until it finishes.
-    await use(api);
-  } finally {
-    const logout = await api.signOut();
-    expect(logout.status(), 'Release the test ledger').toBe(204);
-  }
+async function closeTestSession(api: AccountingApi): Promise<void> {
+  const logout = await api.signOut();
+  expect(logout.status(), 'Close the test session').toBe(204);
 }
 
 export const test = base.extend<Fixtures>({
   api: async ({ request }, use) => {
-    // Standalone API tests get their own cookies and can run without a browser.
-    await withSignedInApi(request, use);
+    // The request fixture has its own cookies and runs without a browser.
+    const api = await openTestSession(request);
+    try {
+      // use gives the test its client. It resolves when the test finishes.
+      await use(api);
+    } finally {
+      await closeTestSession(api);
+    }
   },
+
   signedIn: async ({ page }, use) => {
-    // page.request and the page share cookies, so an API seed appears in the browser ledger.
-    await withSignedInApi(page.request, async (api) => {
+    // page.request shares cookies with the page, so API-created invoices appear in the UI.
+    const api = await openTestSession(page.request);
+    try {
       const workspace = new WorkspacePage(page);
       await use({ api, workspace });
-    });
+    } finally {
+      // Cleanup still runs when a test step throws.
+      await closeTestSession(api);
+    }
   },
 });
 

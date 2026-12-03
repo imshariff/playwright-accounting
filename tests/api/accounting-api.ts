@@ -33,7 +33,7 @@ export class AccountingApi {
     return this.request.put(`/api/invoices/${encodeURIComponent(reference)}/payment`);
   }
 
-  reconcile(reference: string): Promise<APIResponse> {
+  matchPayment(reference: string): Promise<APIResponse> {
     return this.request.put(`/api/invoices/${encodeURIComponent(reference)}/reconciliation`);
   }
 
@@ -54,9 +54,9 @@ export class AccountingApi {
   }
 
   // Seeding is setup for another behavior, so fail here if the invoice was not created.
-  async seedInvoice(draft: InvoiceInput): Promise<Invoice> {
-    const response = await this.createInvoice(draft);
-    expect(response.status(), `Seed invoice ${draft.reference}`).toBe(201);
+  async createTestInvoice(invoiceData: InvoiceInput): Promise<Invoice> {
+    const response = await this.createInvoice(invoiceData);
+    expect(response.status(), `Create test invoice ${invoiceData.reference}`).toBe(201);
     return (await response.json()) as Invoice;
   }
 }

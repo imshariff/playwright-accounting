@@ -1,45 +1,50 @@
-import { invoiceDraft } from '../data/invoices';
+/**
+ * Practice hover, a tooltip assertion, checkbox filters, and search on a table with open
+ * and paid invoices.
+ */
+
+import { newInvoiceData } from '../data/invoices';
 import { expect, test } from '../fixtures';
 
-test('searches by customer and controls whether settled invoices are visible', async ({ signedIn }) => {
+test('Tooltip, checkbox, and search show the correct rows in the invoice table', async ({ signedIn }) => {
   const { api, workspace } = signedIn;
-  const { ledger } = workspace;
-  const open = invoiceDraft({ customer: 'Lime Design' });
-  const paid = invoiceDraft({ customer: 'Birch Audio' });
+  const { invoiceTable } = workspace;
+  const openInvoice = newInvoiceData({ customer: 'Lime Design' });
+  const paidInvoice = newInvoiceData({ customer: 'Birch Audio' });
 
-  await test.step('Seed an open invoice and a paid invoice', async () => {
-    await api.seedInvoice(open);
-    await api.seedInvoice(paid);
-    const payment = await api.recordPayment(paid.reference);
+  await test.step('Create an open invoice and a paid invoice', async () => {
+    await api.createTestInvoice(openInvoice);
+    await api.createTestInvoice(paidInvoice);
+    const payment = await api.recordPayment(paidInvoice.reference);
     expect(payment.status()).toBe(200);
     await workspace.open();
 
-    await expect(ledger.summary).toHaveText('1 invoice shown.');
-    await expect(ledger.row(open.reference)).toBeVisible();
-    await expect(ledger.row(paid.reference)).toHaveCount(0);
+    await expect(invoiceTable.invoiceCount).toHaveText('1 invoice shown.');
+    await expect(invoiceTable.invoiceRow(openInvoice.reference)).toBeVisible();
+    await expect(invoiceTable.invoiceRow(paidInvoice.reference)).toHaveCount(0);
   });
 
-  await test.step('Hover over the filter label and include settled invoices', async () => {
-    await ledger.settledLabel.hover();
-    await expect(ledger.filterHint).toHaveText('Shows paid and reconciled invoices.');
+  await test.step('Hover to read the tooltip and check the box to show paid invoices', async () => {
+    await invoiceTable.paidOrMatchedLabel.hover();
+    await expect(invoiceTable.paidOrMatchedTooltip).toHaveText('Shows paid and reconciled invoices.');
 
-    await ledger.includeSettled.check();
-    await expect(ledger.summary).toHaveText('2 invoices shown.');
-    await expect(ledger.row(paid.reference)).toBeVisible();
+    await invoiceTable.paidOrMatchedCheckbox.check();
+    await expect(invoiceTable.invoiceCount).toHaveText('2 invoices shown.');
+    await expect(invoiceTable.invoiceRow(paidInvoice.reference)).toBeVisible();
   });
 
   await test.step('Enter a customer search and clear it to restore both results', async () => {
-    await ledger.searchInput.fill('birch');
-    await expect(ledger.row(paid.reference)).toBeVisible();
-    await expect(ledger.row(open.reference)).toHaveCount(0);
+    await invoiceTable.searchInput.fill('birch');
+    await expect(invoiceTable.invoiceRow(paidInvoice.reference)).toBeVisible();
+    await expect(invoiceTable.invoiceRow(openInvoice.reference)).toHaveCount(0);
 
-    await ledger.searchInput.clear();
-    await expect(ledger.summary).toHaveText('2 invoices shown.');
+    await invoiceTable.searchInput.clear();
+    await expect(invoiceTable.invoiceCount).toHaveText('2 invoices shown.');
   });
 
-  await test.step('Uncheck the settled filter and verify the paid invoice is hidden', async () => {
-    await ledger.includeSettled.uncheck();
-    await expect(ledger.row(paid.reference)).toHaveCount(0);
-    await expect(ledger.row(open.reference)).toBeVisible();
+  await test.step('Uncheck the box and verify the paid row is hidden', async () => {
+    await invoiceTable.paidOrMatchedCheckbox.uncheck();
+    await expect(invoiceTable.invoiceRow(paidInvoice.reference)).toHaveCount(0);
+    await expect(invoiceTable.invoiceRow(openInvoice.reference)).toBeVisible();
   });
 });

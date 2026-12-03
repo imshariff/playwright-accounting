@@ -2,7 +2,7 @@
 
 Practice Playwright and TypeScript with **Ledger Lab**, the local tax and accounting demo included in this repository. Create invoices, record and reconcile payments, import and export CSVs, and verify sales-tax reports through the browser and the HTTP API.
 
-Find the runnable scenario map and the TypeScript patterns used in the code. [Workflow and interview guide](WORKFLOW.md)
+Start with one runnable test and use the exact case titles to find each interview topic. [Learning guide and test index](PLAYWRIGHT-LEARNING-GUIDE.md) · [Playwright cheat sheet](PLAYWRIGHT-CHEAT-SHEET.md) · [Framework workflow](WORKFLOW.md)
 
 ## Start in VS Code
 
@@ -27,7 +27,7 @@ npm test -- tests/ui/invoices.spec.ts --project=chromium --grep @smoke
 npm run report
 ```
 
-Open the taxable invoice test in the HTML report. Follow the named steps from entering a `125.00` USD subtotal to checking `$9.38` tax and a `$134.38` total. Set a breakpoint inside `InvoiceForm.fillDetails` and choose **Debug Test** in VS Code to see which field each `await` fills.
+Open the taxable invoice test in the HTML report. Follow the named steps from entering a `125.00` USD subtotal to checking `$9.38` tax and a `$134.38` total. Set a breakpoint inside `InvoiceForm.fillInvoiceFields` and choose **Debug Test** in VS Code to see which field each `await` fills.
 
 | Goal | Command |
 | --- | --- |

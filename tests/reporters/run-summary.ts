@@ -5,7 +5,7 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase } from '@playwri
 type Outcome = ReturnType<TestCase['outcome']>;
 
 export default class RunSummary implements Reporter {
-  private suite?: Suite;
+  private testCases: TestCase[] = [];
   private readonly outputFile: string;
 
   constructor(options: { outputFile?: string } = {}) {
@@ -13,13 +13,14 @@ export default class RunSummary implements Reporter {
   }
 
   onBegin(_config: FullConfig, suite: Suite): void {
-    this.suite = suite;
+    // Playwright fills the results on these test objects as the run progresses.
+    this.testCases = suite.allTests();
   }
 
   async onEnd(result: FullResult): Promise<void> {
     // Outcomes are final here, so the summary distinguishes flaky tests from individual failed attempts.
     const counts: Record<Outcome, number> = { expected: 0, unexpected: 0, flaky: 0, skipped: 0 };
-    const tests = (this.suite?.allTests() ?? []).map((test) => {
+    const tests = this.testCases.map((test) => {
       const outcome = test.outcome();
       counts[outcome] += 1;
       return {
