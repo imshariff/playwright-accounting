@@ -20,7 +20,9 @@
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --ui",
     "test:retry-demo": "playwright test --config=playwright.retry.config.ts",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "test:invoice": "playwright test tests/ui/invoices.spec.ts --project=chromium --grep @smoke",
+    "test:practice": "playwright test --config=playwright.practice.config.ts"
   },
   "dependencies": {
     "csv": "6.6.4"

@@ -5,7 +5,10 @@ export class LoginPage {
   readonly heading: Locator;
   readonly error: Locator;
 
-  constructor(private readonly page: Page) {
+  private readonly page: Page;
+
+  constructor(page: Page) {
+    this.page = page;
     this.heading = page.getByRole('heading', { name: 'Sign in to your ledger' });
     this.error = page.getByRole('alert');
   }

@@ -3,19 +3,19 @@
  * safely repeat the payment request.
  */
 
-import { newInvoiceData } from '../data/invoices';
+import { buildInvoiceData } from '../data/invoice-data';
 import { expect, test } from '../fixtures';
 
-test('PUT payment is safe to repeat and GET confirms the matched invoice', { tag: '@smoke' }, async ({ api }) => {
-  const invoice = await test.step('Create the open invoice', () => api.createTestInvoice(newInvoiceData()));
+test('Record payment twice and check the final matched status', { tag: '@smoke' }, async ({ api }) => {
+  const invoice = await test.step('Save an open invoice', () => api.seedInvoice(buildInvoiceData()));
 
-  await test.step('Reject matching until the invoice is paid with HTTP 409', async () => {
+  await test.step('Try to match before payment and check HTTP 409', async () => {
     const response = await api.matchPayment(invoice.reference);
     expect(response.status()).toBe(409);
     expect(await response.json()).toEqual({ error: 'Only paid invoices can move to reconciled.' });
   });
 
-  await test.step('Repeat the payment PUT and check the same Paid state', async () => {
+  await test.step('Record payment twice and check both replies', async () => {
     const paid = await api.recordPayment(invoice.reference);
     expect(paid.status()).toBe(200);
     expect(await paid.json()).toEqual({ ...invoice, status: 'Paid' });
@@ -25,7 +25,7 @@ test('PUT payment is safe to repeat and GET confirms the matched invoice', { tag
     expect(await repeated.json()).toEqual({ ...invoice, status: 'Paid' });
   });
 
-  await test.step('Match the paid invoice and GET the saved Reconciled status', async () => {
+  await test.step('Match the payment and read back the saved status', async () => {
     const matched = await api.matchPayment(invoice.reference);
     expect(matched.status()).toBe(200);
     expect(await matched.json()).toEqual({ ...invoice, status: 'Reconciled' });

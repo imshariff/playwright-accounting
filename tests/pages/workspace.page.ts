@@ -1,28 +1,30 @@
 import type { Locator, Page } from '@playwright/test';
-import { DocumentsPanel } from './workspace/documents-panel';
-import { InvoiceForm } from './workspace/invoice-form';
-import { InvoiceTable } from './workspace/invoice-table';
-import { PaymentMatchingPanel } from './workspace/payment-matching-panel';
-import { TaxPanel } from './workspace/tax-panel';
+import { InvoiceCsvPanel } from './components/invoice-csv-panel';
+import { InvoiceForm } from './components/invoice-form';
+import { InvoiceTable } from './components/invoice-table';
+import { PaymentMatchingPanel } from './components/payment-matching-panel';
+import { TaxPanel } from './components/tax-panel';
 
 export class WorkspacePage {
   readonly heading: Locator;
   readonly signOutButton: Locator;
   readonly invoiceForm: InvoiceForm;
   readonly invoiceTable: InvoiceTable;
-  readonly documents: DocumentsPanel;
+  readonly invoiceCsv: InvoiceCsvPanel;
   readonly paymentMatching: PaymentMatchingPanel;
   readonly tax: TaxPanel;
 
-  // The constructor runs for each new WorkspacePage. All panels use the same browser tab.
-  constructor(private readonly page: Page) {
+  private readonly page: Page;
+
+  constructor(page: Page) {
+    this.page = page;
     this.heading = page.getByRole('heading', { name: 'Accounting workspace' });
     this.signOutButton = page.getByRole('button', { name: 'Sign out' });
 
-    // Each component scopes its own locators on this test's page.
+    // All five sections use the same tab. Creating them does not open the workspace.
     this.invoiceForm = new InvoiceForm(page);
     this.invoiceTable = new InvoiceTable(page);
-    this.documents = new DocumentsPanel(page);
+    this.invoiceCsv = new InvoiceCsvPanel(page);
     this.paymentMatching = new PaymentMatchingPanel(page);
     this.tax = new TaxPanel(page);
   }

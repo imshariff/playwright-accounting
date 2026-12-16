@@ -5,17 +5,17 @@ import { WorkspacePage } from './pages/workspace.page';
 
 type Fixtures = {
   api: AccountingApi;
-  signedIn: { api: AccountingApi; workspace: WorkspacePage };
+  signedInSession: { api: AccountingApi; workspace: WorkspacePage };
 };
 
-async function openTestSession(request: APIRequestContext): Promise<AccountingApi> {
+async function signInForTest(request: APIRequestContext): Promise<AccountingApi> {
   const api = new AccountingApi(request);
   const login = await api.signIn(demoCredentials);
   expect(login.status(), 'Open a test session').toBe(201);
   return api;
 }
 
-async function closeTestSession(api: AccountingApi): Promise<void> {
+async function signOutAfterTest(api: AccountingApi): Promise<void> {
   const logout = await api.signOut();
   expect(logout.status(), 'Close the test session').toBe(204);
 }
@@ -23,24 +23,25 @@ async function closeTestSession(api: AccountingApi): Promise<void> {
 export const test = base.extend<Fixtures>({
   api: async ({ request }, use) => {
     // The request fixture has its own cookies and runs without a browser.
-    const api = await openTestSession(request);
+    const api = await signInForTest(request);
     try {
       // use gives the test its client. It resolves when the test finishes.
       await use(api);
     } finally {
-      await closeTestSession(api);
+      await signOutAfterTest(api);
     }
   },
 
-  signedIn: async ({ page }, use) => {
+  signedInSession: async ({ page }, use) => {
     // page.request shares cookies with the page, so API-created invoices appear in the UI.
-    const api = await openTestSession(page.request);
+    const api = await signInForTest(page.request);
     try {
       const workspace = new WorkspacePage(page);
+      // This object becomes signedInSession in the test.
       await use({ api, workspace });
     } finally {
-      // Cleanup still runs when a test step throws.
-      await closeTestSession(api);
+      // Playwright resumes here after the test, even when an assertion fails.
+      await signOutAfterTest(api);
     }
   },
 });

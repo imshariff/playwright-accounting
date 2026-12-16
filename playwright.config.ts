@@ -8,7 +8,7 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   outputDir: 'test-results',
   // Workers run tests in parallel within one run. --shard splits a project across separate runs.
-  fullyParallel: true,
+  fullyParallel: true, // Tests in the same file can also run at the same time.
   workers: isCI ? 2 : 4,
   retries: isCI ? 1 : 0,
   forbidOnly: true,

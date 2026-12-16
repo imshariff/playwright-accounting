@@ -4,16 +4,16 @@
  */
 
 import type { TaxJob } from '../../demo/contracts';
-import { newInvoiceData } from '../data/invoices';
+import { buildInvoiceData } from '../data/invoice-data';
 import { expect, test } from '../fixtures';
 
-test('POST tax report returns 202 and polling GET verifies the original invoice totals', { tag: '@tax' }, async ({ api }) => {
-  await test.step('Create one taxable and one zero-rated invoice', async () => {
-    await api.createTestInvoice(newInvoiceData({ subtotal: '100.00' }));
-    await api.createTestInvoice(newInvoiceData({ subtotal: '50.00', taxCode: 'ZERO' }));
+test('Include only invoices saved before the tax report started', { tag: '@tax' }, async ({ api }) => {
+  await test.step('Save two invoices', async () => {
+    await api.seedInvoice(buildInvoiceData({ subtotal: '100.00' }));
+    await api.seedInvoice(buildInvoiceData({ subtotal: '50.00', taxCode: 'ZERO' }));
   });
 
-  const jobId = await test.step('Start the report and retain its pending job ID', async () => {
+  const jobId = await test.step('Start the report and keep the job ID', async () => {
     const response = await api.startTaxReport();
     expect(response.status()).toBe(202);
     const job = (await response.json()) as TaxJob;
@@ -21,11 +21,11 @@ test('POST tax report returns 202 and polling GET verifies the original invoice 
     return job.id;
   });
 
-  await test.step('Add another invoice after starting the report', async () => {
-    await api.createTestInvoice(newInvoiceData({ subtotal: '200.00' }));
+  await test.step('Save a third invoice', async () => {
+    await api.seedInvoice(buildInvoiceData({ subtotal: '200.00' }));
   });
 
-  await test.step('Poll the job until it is ready', async () => {
+  await test.step('Check the same job until it is ready', async () => {
     // Repeat the status GET with a deadline. A second POST would start a different report.
     await expect.poll(async () => {
       const response = await api.getTaxJob(jobId);
@@ -39,7 +39,7 @@ test('POST tax report returns 202 and polling GET verifies the original invoice 
     }).toBe('ready');
   });
 
-  await test.step('Read the result and confirm that it includes only the first two invoices', async () => {
+  await test.step('Check that the report includes only the first two invoices', async () => {
     const response = await api.getTaxJob(jobId);
     expect(response.status()).toBe(200);
     expect(await response.json()).toEqual({

@@ -4,25 +4,25 @@ export class PaymentMatchingPanel {
   readonly matchedPayments: Locator;
   readonly message: Locator;
 
-  private readonly paymentsToMatch: Locator;
+  private readonly unmatchedPayments: Locator;
 
   constructor(private readonly page: Page) {
     const section = page.getByRole('region', { name: 'Payment reconciliation' });
-    this.paymentsToMatch = section.getByRole('group', { name: 'Unmatched payments' });
+    this.unmatchedPayments = section.getByRole('group', { name: 'Unmatched payments' });
     this.matchedPayments = section.getByRole('group', { name: 'Matched payments', exact: true });
     this.message = section.getByRole('status');
   }
 
-  paymentToMatch(reference: string): Locator {
+  getUnmatchedPayment(reference: string): Locator {
     const button = this.page.getByRole('button', { name: `Match ${reference}`, exact: true });
-    return this.paymentsToMatch.getByRole('listitem').filter({ has: button });
+    return this.unmatchedPayments.getByRole('listitem').filter({ has: button });
   }
 
-  matchPaymentButton(reference: string): Locator {
-    return this.paymentToMatch(reference).getByRole('button');
+  getMatchButton(reference: string): Locator {
+    return this.getUnmatchedPayment(reference).getByRole('button');
   }
 
-  matchedPayment(reference: string): Locator {
+  getMatchedPayment(reference: string): Locator {
     return this.matchedPayments.getByText(reference, { exact: true });
   }
 }

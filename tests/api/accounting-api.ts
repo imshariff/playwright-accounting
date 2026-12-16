@@ -53,8 +53,8 @@ export class AccountingApi {
     return this.request.get(`/api/tax-jobs/${encodeURIComponent(id)}`);
   }
 
-  // Seeding is setup for another behavior, so fail here if the invoice was not created.
-  async createTestInvoice(invoiceData: InvoiceInput): Promise<Invoice> {
+  // Seed means save an invoice for a later step. Use createInvoice directly to test a rejected request.
+  async seedInvoice(invoiceData: InvoiceInput): Promise<Invoice> {
     const response = await this.createInvoice(invoiceData);
     expect(response.status(), `Create test invoice ${invoiceData.reference}`).toBe(201);
     return (await response.json()) as Invoice;

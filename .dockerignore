@@ -1,0 +1,17 @@
+# Only send the inputs required by the runner.
+**
+!package.json
+!package-lock.json
+!playwright*.ts
+!tsconfig.json
+!eslint.config.mjs
+!demo/
+!demo/**
+!tests/
+!tests/**
+!exercises/
+!exercises/**
+!scripts/
+!scripts/**
+**/.env*
+**/node_modules/

@@ -10,3 +10,8 @@ playwright/.auth/
 .env.*
 *.log
 .DS_Store
+playwright-report-practice/
+test-results-practice/
+docker-report/
+docker-results/
+docker-diagnostics/

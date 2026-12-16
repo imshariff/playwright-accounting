@@ -5,6 +5,7 @@ import config from './playwright.config';
 export default defineConfig({
   ...config,
   testDir: './exercises',
+  testMatch: '**/retry.spec.ts',
   outputDir: 'test-results-retry',
   fullyParallel: false,
   workers: 1,

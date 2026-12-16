@@ -3,17 +3,21 @@
  * follow-up reads after rejected requests.
  */
 
-import { newInvoiceData, taxCases } from '../data/invoices';
+import { buildInvoiceData, taxCases } from '../data/invoice-data';
 import { expect, test } from '../fixtures';
 
 // Playwright registers a separate test for each tax example in the table.
-for (const { name, input, expected } of taxCases) {
-  test(`POST invoice returns 201 and correct cents for ${name}`, { tag: '@tax' }, async ({ api }) => {
-    const invoiceData = newInvoiceData(input);
+for (const taxCase of taxCases) {
+  const name = taxCase.name;
+  const input = taxCase.input;
+  const expected = taxCase.expected;
 
-    const response = await test.step('Create the invoice through the API', () => api.createInvoice(invoiceData));
+  test(`Create an invoice through the API and verify tax for ${name}`, { tag: '@tax' }, async ({ api }) => {
+    const invoiceData = buildInvoiceData(input);
 
-    await test.step('Verify HTTP 201 and the independently calculated cents', async () => {
+    const response = await test.step('Create the invoice', () => api.createInvoice(invoiceData));
+
+    await test.step('Check HTTP 201 and amounts in cents', async () => {
       expect(response.status()).toBe(201);
       expect(await response.json()).toMatchObject({
         reference: invoiceData.reference,
@@ -26,31 +30,31 @@ for (const { name, input, expected } of taxCases) {
   });
 }
 
-test('POST duplicate invoice returns 409 and GET returns the original invoice', async ({ api }) => {
-  const original = await test.step('Save an invoice that already owns the reference', () => api.createTestInvoice(newInvoiceData()));
+test('Reject a duplicate invoice with 409 and keep the original', async ({ api }) => {
+  const originalInvoice = await test.step('Save the first invoice', () => api.seedInvoice(buildInvoiceData()));
 
-  const duplicate = newInvoiceData({
-    reference: original.reference,
+  const duplicate = buildInvoiceData({
+    reference: originalInvoice.reference,
     customer: 'Different Customer',
   });
 
-  await test.step('Submit a second invoice with the same reference and expect HTTP 409', async () => {
+  await test.step('Send the same reference and check HTTP 409', async () => {
     const response = await api.createInvoice(duplicate);
     expect(response.status()).toBe(409);
-    expect(await response.json()).toEqual({ error: `Invoice ${original.reference} already exists.` });
+    expect(await response.json()).toEqual({ error: `Invoice ${originalInvoice.reference} already exists.` });
   });
 
-  await test.step('Read the original invoice to confirm it was preserved', async () => {
-    const response = await api.getInvoice(original.reference);
+  await test.step('Read back the first invoice', async () => {
+    const response = await api.getInvoice(originalInvoice.reference);
     expect(response.status()).toBe(200);
-    expect(await response.json()).toEqual(original);
+    expect(await response.json()).toEqual(originalInvoice);
   });
 });
 
-test('POST invoice with extra decimals returns 422 and GET returns 404', async ({ api }) => {
-  const invoiceData = newInvoiceData({ subtotal: '12.345' });
+test('Reject an invoice with extra decimal places and check it was not saved', async ({ api }) => {
+  const invoiceData = buildInvoiceData({ subtotal: '12.345' });
 
-  await test.step('Submit the invalid subtotal and verify the HTTP 422 response', async () => {
+  await test.step('Send an invalid subtotal and check HTTP 422', async () => {
     const response = await api.createInvoice(invoiceData);
     expect(response.status()).toBe(422);
     expect(await response.json()).toEqual({
@@ -58,7 +62,7 @@ test('POST invoice with extra decimals returns 422 and GET returns 404', async (
     });
   });
 
-  await test.step('Look up the rejected reference and expect HTTP 404', async () => {
+  await test.step('Look up the rejected invoice and check HTTP 404', async () => {
     const response = await api.getInvoice(invoiceData.reference);
     expect(response.status()).toBe(404);
   });

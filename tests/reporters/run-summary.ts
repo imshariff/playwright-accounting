@@ -18,7 +18,7 @@ export default class RunSummary implements Reporter {
   }
 
   async onEnd(result: FullResult): Promise<void> {
-    // Outcomes are final here, so the summary distinguishes flaky tests from individual failed attempts.
+    // Count each test once. Keep all its attempts so a passing retry cannot hide the first failure.
     const counts: Record<Outcome, number> = { expected: 0, unexpected: 0, flaky: 0, skipped: 0 };
     const tests = this.testCases.map((test) => {
       const outcome = test.outcome();

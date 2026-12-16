@@ -1,88 +1,43 @@
-# playwright-accounting
+# Playwright Accounting
 
-Practice Playwright and TypeScript with **Ledger Lab**, the local tax and accounting demo included in this repository. Create invoices, record and reconcile payments, import and export CSVs, and verify sales-tax reports through the browser and the HTTP API.
+**[Start here · 15 practical lessons](START-HERE.md)**  ·  [Interview cheat sheet](CHEAT-SHEET.md)
 
-Start with one runnable test and use the exact case titles to find each interview topic. [Learning guide and test index](PLAYWRIGHT-LEARNING-GUIDE.md) · [Playwright cheat sheet](PLAYWRIGHT-CHEAT-SHEET.md) · [Framework workflow](WORKFLOW.md)
+Create a $125.00 invoice, check $9.38 tax and explain why the total is $134.38. Then write an API test, debug a failed run and practise your framework walkthrough.
 
-## Start in VS Code
+Ledger Lab is the local demo in [demo/](demo/). A ledger is the record of invoices and payments. Every login gets a separate, empty record. The USD sales tax examples are for practice.
 
-Install **Node.js 24 LTS** and open the folder containing `package.json` and `tsconfig.json`. Accept the recommended Playwright and ESLint extensions. In the Command Palette, choose **Tasks: Run Task → Install and check project**, then select the workspace TypeScript version when prompted.
+## First run in VS Code
 
-The terminal equivalent is below. In Windows PowerShell, use `npm.cmd` if script execution blocks `npm.ps1`.
+Open the folder containing [package.json](package.json) and [tsconfig.json](tsconfig.json). Use Node.js **24** and install the recommended Playwright Test and ESLint extensions.
 
-```bash
+```sh
 node --version
 npm ci --include=dev
 npm run check
-```
-
-For Chromium practice, run `npx playwright install chromium`. To run all three browsers, use `npm run browsers` on Windows or macOS. On a supported Linux distro, use `npx playwright install --with-deps chromium firefox webkit` to set up the browser libraries. The API project runs after npm installation and uses no browser.
-
-If VS Code shows implicit `any` errors on `page`, `signedIn`, or `testInfo`, check that dependency installation succeeded. Run **TypeScript: Select TypeScript Version → Use Workspace Version**, then **TypeScript: Restart TS Server** if the diagnostics remain.
-
-## Run your first scenario
-
-```bash
-npm test -- tests/ui/invoices.spec.ts --project=chromium --grep @smoke
+npx playwright install chromium
+npm run test:invoice
 npm run report
 ```
 
-Open the taxable invoice test in the HTML report. Follow the named steps from entering a `125.00` USD subtotal to checking `$9.38` tax and a `$134.38` total. Set a breakpoint inside `InvoiceForm.fillInvoiceFields` and choose **Debug Test** in VS Code to see which field each `await` fills.
+On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks scripts. The VS Code task **Install and check project** runs the install and check commands. For unresolved imports, choose **TypeScript: Select TypeScript Version → Use Workspace Version** from a TypeScript editor, then restart the TypeScript server.
+
+Open [the first invoice test](tests/ui/invoices.spec.ts) beside [Lesson 01](START-HERE.md#01-run-one-invoice-test). Stop the report server with Ctrl+C when finished.
+
+## Pick a run
 
 | Goal | Command |
 | --- | --- |
-| Discover tests by project | `npm test -- --list` |
-| Run the quick API and Chromium smoke set | `npm run test:smoke` |
-| Run HTTP tests only | `npm run test:api` |
-| Run 14 API cases and 16 UI scenarios on each browser | `npm test` |
-| Practice the complete payment journey | `npm test -- tests/ui/payments.spec.ts --project=chromium` |
-| Run the upload, download, and CSV API cases | `npm test -- --grep @files` |
-| Step through a single Chromium spec with the Inspector | `npm test -- tests/ui/payments.spec.ts --project=chromium --debug` |
-| Explore test steps and traces live | `npm run test:ui` |
-| See a first-attempt failure and fresh retry | `npm run test:retry-demo` |
+| See all 62 executions | `npm test -- --list` |
+| Run four quick checks | `npm run test:smoke` |
+| Run 14 API cases without a browser | `npm run test:api` |
+| Run 16 browser cases on Chromium | `npm run test:chromium` |
+| Run both separate practice examples | `npm run test:practice` |
+| Investigate a deliberate failure and retry | `npm run test:retry-demo` |
+| Open interactive UI mode | `npm run test:ui` |
+| Install all browsers, then run all projects | `npm run browsers` then `npm test` |
 
-Playwright starts the demo on `127.0.0.1:4173`, waits for `GET /health`, then shuts it down after the suite. To explore manually, run `npm run demo` and open `http://127.0.0.1:4173`. Sign in as `analyst@example.test` with `ledger-lab-demo`. Sign-in creates an empty ledger and sign-out releases it. Stop the manual server with Ctrl+C before running Playwright on the same port, or set a different `ACCOUNTING_PORT` for the test run.
+On supported Linux hosts use `npx playwright install --with-deps chromium firefox webkit` for browser libraries. The [runner](playwright.config.ts) starts the app, waits for `/health` and stops it after the run.
 
-## Find the code
+To explore manually run `npm run demo`, open [the local sign-in page](http://127.0.0.1:4173/login) and use `analyst@example.test` with `ledger-lab-demo`. Stop the manual server before testing on port 4173. To change ports in PowerShell, set `$env:ACCOUNTING_PORT = '4174'` first.
 
-```
-demo/                     Local app, HTTP routes, and accounting rules
-tests/
-  api/                    HTTP scenarios and the shared accounting API client
-  ui/                     Browser scenarios grouped by user workflow
-  pages/                  Login and workspace page objects
-    workspace/            Locators and actions for each workspace section
-  data/                   Invoice drafts, tax examples, and CSV fixtures
-  fixtures.ts             Sign-in and cleanup for each test
-  reporters/              JSON summary of outcomes and attempts
-exercises/                The opt-in retry exercise
-playwright.config.ts      Server lifecycle, test projects, and diagnostic settings
-.github/workflows/        Windows and Linux checks and hosted test matrix
-```
-
-```mermaid
-flowchart LR
-    Specs["UI and API specs"] --> Session["Per-test session fixture"]
-    Specs --> Steps["Named steps and assertions"]
-    Session --> Browser["Browser page and section objects"]
-    Session --> Client["HTTP client"]
-    Browser --> Demo["Ledger Lab server"]
-    Client --> Demo
-    Demo --> Ledger["Ledger for this session"]
-    Steps --> Reports["HTML, JUnit, and JSON results"]
-```
-
-Specs show the action and expected outcome. Page objects hold selectors and actions that need coordination. API methods return HTTP responses for the test to inspect. Fixtures handle login and logout, so tests can run in parallel with separate ledgers.
-
-## Read the results
-
-- Open the HTML report with `npm run report`. Test steps include the invoice screenshot and the downloaded CSV.
-- CI publishes an HTML report, JUnit XML, JSON summary, and test output for each project. Run summaries include individual attempts and their worker indices.
-- Playwright captures screenshots and traces for failed UI attempts. Run `npx playwright show-trace <path-to-trace.zip>` to inspect one.
-- The retry exercise has its own report and artifacts. Open it with `npx playwright show-report playwright-report-retry`.
-
-GitHub Actions checks TypeScript, lint, and the demo build on Windows and Linux, then runs API, Chromium, Firefox, and WebKit as independent jobs. The local suite uses four workers and zero retries by default. CI uses two workers and one retry per job, and a test that passes only on retry fails the regular quality gate.
-
-## License
-
-The framework and demo use the [MIT License](LICENSE).
+[GitHub Actions](.github/workflows/playwright.yml) · [Azure Pipelines example](azure-pipelines.yml) · [Docker](Dockerfile) · [MIT licence](LICENSE)

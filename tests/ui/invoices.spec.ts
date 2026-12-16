@@ -3,35 +3,40 @@
  * table cells, and attaching a screenshot.
  */
 
-import { newInvoiceData } from '../data/invoices';
+import { buildInvoiceData } from '../data/invoice-data';
 import { expect, test } from '../fixtures';
 
-test('Dropdown and web table verify invoice creation with HTTP 201 and correct tax totals', {
+test('Create an invoice and verify tax and total', {
   tag: ['@smoke', '@tax'],
-}, async ({ page, signedIn }, testInfo) => {
-  const { invoiceForm, invoiceTable } = signedIn.workspace;
-  const invoiceData = newInvoiceData({ subtotal: '125.00' });
+}, async ({ page, signedInSession }, testInfo) => {
+  // The fixture has already signed in. Follow signedInSession in tests/fixtures.ts.
+  const workspace = signedInSession.workspace;
+  const invoiceForm = workspace.invoiceForm;
+  const invoiceTable = workspace.invoiceTable;
+  const invoiceData = buildInvoiceData({ subtotal: '125.00' });
 
-  await test.step('Open the workspace and enter the invoice details', async () => {
-    await signedIn.workspace.open();
+  await test.step('Open the workspace and fill the invoice', async () => {
+    await workspace.open();
     await invoiceForm.fillInvoiceFields(invoiceData);
     await invoiceForm.taxCode.selectOption(invoiceData.taxCode);
   });
 
-  await test.step('Click Save and verify the create request succeeded', async () => {
+  await test.step('Save the invoice and check HTTP 201', async () => {
     // Start the POST listener before Save. Promise.all waits for both, and [response] takes the first result.
     const [response] = await Promise.all([
-      page.waitForResponse((candidate) => new URL(candidate.url()).pathname === '/api/invoices'
-        && candidate.request().method() === 'POST'),
+      page.waitForResponse((reply) => new URL(reply.url()).pathname === '/api/invoices'
+        && reply.request().method() === 'POST'),
       invoiceForm.saveButton.click(),
     ]);
 
     expect(response.status()).toBe(201);
   });
 
-  await test.step('Check the confirmation and the dollar amounts in the ledger', async () => {
+  await test.step('Check the message, tax and total', async () => {
     await expect(invoiceForm.message).toHaveText(`Created invoice ${invoiceData.reference}.`);
-    await expect(invoiceTable.invoiceRow(invoiceData.reference).getByRole('cell')).toHaveText([
+    // getInvoiceRow finds the row. Playwright checks all seven cells in order.
+    const row = invoiceTable.getInvoiceRow(invoiceData.reference);
+    await expect(row.getByRole('cell')).toHaveText([
       invoiceData.reference,
       invoiceData.customer,
       '$125.00',
@@ -42,7 +47,7 @@ test('Dropdown and web table verify invoice creation with HTTP 201 and correct t
     ]);
   });
 
-  await test.step('Attach the successful ledger view to the report', async () => {
+  await test.step('Attach a screenshot of the invoice table', async () => {
     await testInfo.attach('Invoice ledger screenshot', {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
@@ -50,29 +55,29 @@ test('Dropdown and web table verify invoice creation with HTTP 201 and correct t
   });
 });
 
-test('Duplicate reference shows a form alert and editing the field saves a new invoice', async ({ signedIn }) => {
-  const { api, workspace } = signedIn;
+test('Reject a duplicate invoice and save it after correction', async ({ signedInSession }) => {
+  const { api, workspace } = signedInSession;
   const { invoiceForm, invoiceTable } = workspace;
-  const original = newInvoiceData({ reference: 'ALREADY-001' });
-  const invoiceData = newInvoiceData({ reference: original.reference, customer: 'Second Customer' });
-  const correctedReference = 'CORRECTED-001';
+  const originalInvoice = buildInvoiceData({ reference: 'ALREADY-001' });
+  const invoiceData = buildInvoiceData({ reference: originalInvoice.reference, customer: 'Second Customer' });
+  const newReference = 'CORRECTED-001';
 
-  await test.step('Start with an existing invoice in the ledger', async () => {
-    await api.createTestInvoice(original);
+  await test.step('Save the first invoice through the API', async () => {
+    await api.seedInvoice(originalInvoice);
     await workspace.open();
   });
 
-  await test.step('Submit the duplicate reference and verify the conflict', async () => {
+  await test.step('Reuse the reference and check the error', async () => {
     await invoiceForm.fillInvoiceFields(invoiceData);
     await invoiceForm.saveButton.click();
-    await expect(invoiceForm.error).toHaveText(`Invoice ${original.reference} already exists.`);
-    await expect(invoiceTable.invoiceRow(original.reference)).toContainText(original.customer);
+    await expect(invoiceForm.error).toHaveText(`Invoice ${originalInvoice.reference} already exists.`);
+    await expect(invoiceTable.getInvoiceRow(originalInvoice.reference)).toContainText(originalInvoice.customer);
   });
 
-  await test.step('Change only the reference and save the corrected invoice', async () => {
-    await invoiceForm.reference.fill(correctedReference);
+  await test.step('Change only the reference and save again', async () => {
+    await invoiceForm.reference.fill(newReference);
     await invoiceForm.saveButton.click();
-    await expect(invoiceForm.message).toHaveText(`Created invoice ${correctedReference}.`);
-    await expect(invoiceTable.invoiceRow(correctedReference)).toContainText(invoiceData.customer);
+    await expect(invoiceForm.message).toHaveText(`Created invoice ${newReference}.`);
+    await expect(invoiceTable.getInvoiceRow(newReference)).toContainText(invoiceData.customer);
   });
 });

@@ -4,22 +4,22 @@
  */
 
 import { demoCredentials } from '../../demo/contracts';
-import { newInvoiceData } from '../data/invoices';
+import { buildInvoiceData } from '../data/invoice-data';
 import { expect, test } from '../fixtures';
 import { AccountingApi } from './accounting-api';
 
-test('GET invoices without a session returns 401 and a sign-in message', { tag: '@smoke' }, async ({ request }) => {
-  const anonymous = new AccountingApi(request);
-  const response = await anonymous.listInvoices();
+test('Require login to list invoices (401)', { tag: '@smoke' }, async ({ request }) => {
+  const guestApi = new AccountingApi(request);
+  const response = await guestApi.listInvoices();
 
   expect(response.status()).toBe(401);
   expect(await response.json()).toEqual({ error: 'Sign in to access your ledger.' });
 });
 
-test('POST session sets an HttpOnly cookie and DELETE makes the next GET return 401', async ({ request }) => {
+test('Check the login cookie and reject requests after logout', async ({ request }) => {
   const client = new AccountingApi(request);
 
-  await test.step('Sign in and verify the session cookie', async () => {
+  await test.step('Sign in and check the session cookie', async () => {
     const response = await client.signIn(demoCredentials);
     expect(response.status()).toBe(201);
     expect(await response.json()).toEqual({ email: demoCredentials.email });
@@ -30,7 +30,7 @@ test('POST session sets an HttpOnly cookie and DELETE makes the next GET return 
     expect(session.status()).toBe(200);
   });
 
-  await test.step('Sign out and verify the session is no longer accepted', async () => {
+  await test.step('Sign out and check HTTP 401', async () => {
     const logout = await client.signOut();
     expect(logout.status()).toBe(204);
 
@@ -39,16 +39,16 @@ test('POST session sets an HttpOnly cookie and DELETE makes the next GET return 
   });
 });
 
-test('Separate API request contexts can reuse a reference without sharing invoices', async ({ api, playwright, baseURL }) => {
-  const invoiceData = newInvoiceData({ reference: 'SAME-REF' });
+test('Use the same invoice reference in two separate sessions', async ({ api, playwright, baseURL }) => {
+  const invoiceData = buildInvoiceData({ reference: 'SAME-REF' });
 
-  const original = await test.step('Save the reference in the first session', () => api.createTestInvoice(invoiceData));
+  const originalInvoice = await test.step('Save an invoice in the first session', () => api.seedInvoice(invoiceData));
 
   // A standalone request context has a separate cookie jar, even with the same credentials.
   const secondRequest = await playwright.request.newContext({ baseURL });
   const secondApi = new AccountingApi(secondRequest);
   try {
-    await test.step('Sign in through the second context and verify that its ledger is empty', async () => {
+    await test.step('Sign in again in a separate context and check the empty list', async () => {
       const login = await secondApi.signIn(demoCredentials);
       expect(login.status()).toBe(201);
 
@@ -57,13 +57,13 @@ test('Separate API request contexts can reuse a reference without sharing invoic
       expect(await list.json()).toEqual({ invoices: [] });
     });
 
-    await test.step('Reuse the same reference and check that the first ledger is unchanged', async () => {
-      const independent = await secondApi.createTestInvoice({ ...invoiceData, customer: 'Separate Ledger' });
-      expect(independent.customer).toBe('Separate Ledger');
+    await test.step('Reuse the reference and check the first invoice is unchanged', async () => {
+      const secondInvoice = await secondApi.seedInvoice({ ...invoiceData, customer: 'Separate Ledger' });
+      expect(secondInvoice.customer).toBe('Separate Ledger');
 
       const saved = await api.getInvoice(invoiceData.reference);
       expect(saved.status()).toBe(200);
-      expect(await saved.json()).toEqual(original);
+      expect(await saved.json()).toEqual(originalInvoice);
     });
   } finally {
     // Dispose of the manual context even if the logout request fails.

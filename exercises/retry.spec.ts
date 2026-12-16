@@ -3,12 +3,12 @@
  * test:retry-demo.
  */
 
-import { newInvoiceData } from '../tests/data/invoices';
+import { buildInvoiceData } from '../tests/data/invoice-data';
 import { expect, test } from '../tests/fixtures';
 
-test('Retry starts with an empty invoice table after an intentional first failure', async ({ signedIn }, testInfo) => {
-  const { workspace } = signedIn;
-  const invoiceData = newInvoiceData({ reference: 'RETRY-001' });
+test('Retry starts with an empty invoice table after an intentional first failure', async ({ signedInSession }, testInfo) => {
+  const { workspace } = signedInSession;
+  const invoiceData = buildInvoiceData({ reference: 'RETRY-001' });
 
   await test.step('Verify this attempt starts with an empty ledger', async () => {
     await workspace.open();
@@ -18,7 +18,7 @@ test('Retry starts with an empty invoice table after an intentional first failur
   await test.step('Create the same reference on each isolated attempt', async () => {
     await workspace.invoiceForm.fillInvoiceFields(invoiceData);
     await workspace.invoiceForm.saveButton.click();
-    await expect(workspace.invoiceTable.invoiceRow(invoiceData.reference)).toBeVisible();
+    await expect(workspace.invoiceTable.getInvoiceRow(invoiceData.reference)).toBeVisible();
   });
 
   // Mutating data before the intentional failure proves that retry one receives a fresh session.

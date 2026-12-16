@@ -3,37 +3,37 @@
  * fresh browser context.
  */
 
-import { newInvoiceData } from '../data/invoices';
+import { buildInvoiceData } from '../data/invoice-data';
 import { expect, test } from '../fixtures';
 import { LoginPage } from '../pages/login.page';
 import { WorkspacePage } from '../pages/workspace.page';
 
-test('New tab popup opens the invoice preview with the same signed-in session', async ({ page, signedIn }) => {
-  const { api, workspace } = signedIn;
-  const invoiceData = newInvoiceData({ subtotal: '50.00' });
+test('Open the invoice preview in a new tab', async ({ page, signedInSession }) => {
+  const { api, workspace } = signedInSession;
+  const invoiceData = buildInvoiceData({ subtotal: '50.00' });
 
-  await test.step('Create an invoice and open the workspace', async () => {
-    await api.createTestInvoice(invoiceData);
+  await test.step('Save an invoice and open the workspace', async () => {
+    await api.seedInvoice(invoiceData);
     await workspace.open();
   });
 
-  const preview = await test.step('Listen for the next tab, then click the invoice preview link', async () => {
+  const preview = await test.step('Listen for a new tab before clicking Preview', async () => {
     // Listen on the context before Preview opens a new page in that context.
     const [tab] = await Promise.all([
       page.context().waitForEvent('page'),
-      workspace.invoiceTable.previewLink(invoiceData.reference).click(),
+      workspace.invoiceTable.getPreviewLink(invoiceData.reference).click(),
     ]);
     return tab;
   });
 
   try {
-    await test.step('Verify the preview shares the original context and displays the invoice', async () => {
+    await test.step('Check the session and invoice in the new tab', async () => {
       expect(preview.context()).toBe(page.context());
       await expect(preview.getByRole('heading', { name: 'Invoice preview' })).toBeVisible();
-      const details = preview.getByRole('main').locator('dl');
-      await expect(details).toContainText(invoiceData.reference);
-      await expect(details).toContainText(invoiceData.customer);
-      await expect(details).toContainText('$53.75');
+      const previewDetails = preview.getByRole('main').locator('dl');
+      await expect(previewDetails).toContainText(invoiceData.reference);
+      await expect(previewDetails).toContainText(invoiceData.customer);
+      await expect(previewDetails).toContainText('$53.75');
       await expect(workspace.heading).toBeVisible();
     });
   } finally {
@@ -41,28 +41,28 @@ test('New tab popup opens the invoice preview with the same signed-in session', 
   }
 });
 
-test('Storage state restores sign-in and a guest context redirects to login', async ({ page, signedIn, browser, baseURL }) => {
-  const invoiceData = newInvoiceData();
+test('Restore a saved login and check that a guest must sign in', async ({ page, signedInSession, browser, baseURL }) => {
+  const invoiceData = buildInvoiceData();
 
-  const storageState = await test.step('Create an invoice and save the signed-in browser state', async () => {
-    await signedIn.api.createTestInvoice(invoiceData);
+  const storageState = await test.step('Save an invoice and copy the login state', async () => {
+    await signedInSession.api.seedInvoice(invoiceData);
     // The saved browser state stays in memory because it contains session cookies.
     return page.context().storageState();
   });
 
-  await test.step('Open a new context with the saved state and verify the invoice', async () => {
+  await test.step('Restore the login in a new context and find the invoice', async () => {
     // storageState carries the session cookie. baseURL lets this manually created context use relative URLs.
     const restoredContext = await browser.newContext({ baseURL, storageState });
     try {
       const workspace = new WorkspacePage(await restoredContext.newPage());
       await workspace.open();
-      await expect(workspace.invoiceTable.invoiceRow(invoiceData.reference)).toBeVisible();
+      await expect(workspace.invoiceTable.getInvoiceRow(invoiceData.reference)).toBeVisible();
     } finally {
       await restoredContext.close();
     }
   });
 
-  await test.step('Open the protected workspace in a fresh context and verify the login redirect', async () => {
+  await test.step('Open the workspace as a guest and check the redirect', async () => {
     const guestContext = await browser.newContext({ baseURL });
     try {
       const guestPage = await guestContext.newPage();
