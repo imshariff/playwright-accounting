@@ -56,27 +56,33 @@
       "problemMatcher": []
     },
     {
-      "label": "01 Run the invoice test",
+      "label": "01 Run the first login test",
+      "type": "npm",
+      "script": "test:first",
+      "problemMatcher": []
+    },
+    {
+      "label": "02 Create an invoice",
       "type": "npm",
       "script": "test:invoice",
       "problemMatcher": []
     },
     {
-      "label": "06 Run the practice examples",
-      "type": "npm",
-      "script": "test:practice",
-      "problemMatcher": []
-    },
-    {
-      "label": "09 Run API tests",
+      "label": "03 Run API tests",
       "type": "npm",
       "script": "test:api",
       "problemMatcher": []
     },
     {
-      "label": "12 Investigate a retry",
+      "label": "14 Debug a retry",
       "type": "npm",
       "script": "test:retry-demo",
+      "problemMatcher": []
+    },
+    {
+      "label": "15 Run both practice cases",
+      "type": "npm",
+      "script": "test:practice",
       "problemMatcher": []
     }
   ]

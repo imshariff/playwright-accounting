@@ -4,8 +4,7 @@ import config from './playwright.config';
 // Keep the deliberate first-attempt failure out of the main suite and its reports.
 export default defineConfig({
   ...config,
-  testDir: './exercises',
-  testMatch: '**/retry.spec.ts',
+  testMatch: '**/14-retry.spec.ts',
   outputDir: 'test-results-retry',
   fullyParallel: false,
   workers: 1,
@@ -14,7 +13,7 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report-retry' }],
-    ['./tests/reporters/run-summary.ts', { outputFile: 'reports/retry-demo.json' }],
+    ['json', { outputFile: 'reports/retry-demo.json' }],
   ],
   projects: [{ name: 'retry-chromium', use: devices['Desktop Chrome'] }],
 });

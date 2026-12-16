@@ -1,43 +1,52 @@
 # Playwright Accounting
 
-**[Start here · 15 practical lessons](START-HERE.md)**  ·  [Interview cheat sheet](CHEAT-SHEET.md)
+**[Start here · 15 short lessons](StartHere.md)**
 
-Create a $125.00 invoice, check $9.38 tax and explain why the total is $134.38. Then write an API test, debug a failed run and practise your framework walkthrough.
-
-Ledger Lab is the local demo in [demo/](demo/). A ledger is the record of invoices and payments. Every login gets a separate, empty record. The USD sales tax examples are for practice.
+Start with a login test. Create an invoice, check its tax and total, then use the API to prepare data for browser tests. The local demo uses a separate invoice list for every login.
 
 ## First run in VS Code
 
-Open the folder containing [package.json](package.json) and [tsconfig.json](tsconfig.json). Use Node.js **24** and install the recommended Playwright Test and ESLint extensions.
+Open the folder containing [package.json](package.json). Use **Node.js 24** and the recommended Playwright Test and ESLint extensions. Run these commands in the terminal.
 
 ```sh
-node --version
 npm ci --include=dev
 npm run check
 npx playwright install chromium
-npm run test:invoice
-npm run report
+npm run test:first
 ```
 
-On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks scripts. The VS Code task **Install and check project** runs the install and check commands. For unresolved imports, choose **TypeScript: Select TypeScript Version → Use Workspace Version** from a TypeScript editor, then restart the TypeScript server.
+If PowerShell blocks scripts, use `npm.cmd` and `npx.cmd`. The runner starts the demo on port 4173 and stops it automatically.
 
-Open [the first invoice test](tests/ui/invoices.spec.ts) beside [Lesson 01](START-HERE.md#01-run-one-invoice-test). Stop the report server with Ctrl+C when finished.
+Open [01-login.ui.spec.ts](tests/01-login.ui.spec.ts) and read **01-01**. Then follow [StartHere.md](StartHere.md) in order. Leave [demo/](demo/) closed while learning the tests.
 
-## Pick a run
+## Run just what you need
 
 | Goal | Command |
 | --- | --- |
-| See all 62 executions | `npm test -- --list` |
-| Run four quick checks | `npm run test:smoke` |
-| Run 14 API cases without a browser | `npm run test:api` |
-| Run 16 browser cases on Chromium | `npm run test:chromium` |
-| Run both separate practice examples | `npm run test:practice` |
-| Investigate a deliberate failure and retry | `npm run test:retry-demo` |
-| Open interactive UI mode | `npm run test:ui` |
-| Install all browsers, then run all projects | `npm run browsers` then `npm test` |
+| First invoice | `npm run test:invoice` |
+| One UI case by number | `npm run test:chromium -- --grep 05-02` |
+| One API case by number | `npm run test:api -- --grep 04-05` |
+| Four quick checks | `npm run test:smoke` |
+| Two coding examples | `npm run test:practice` |
+| List tests without running | `npm test -- --list` |
+| Install all browsers, then run everything | `npm run browsers` then `npm test` |
+| Open the last regular report | `npm run report` |
 
-On supported Linux hosts use `npx playwright install --with-deps chromium firefox webkit` for browser libraries. The [runner](playwright.config.ts) starts the app, waits for `/health` and stops it after the run.
+On supported Linux hosts use `npx playwright install --with-deps chromium firefox webkit` to include system libraries. There are 14 API cases and 18 UI cases on three browsers, giving **68 executions**. [Lesson 14](StartHere.md#14-investigate-a-retry) runs separately.
 
-To explore manually run `npm run demo`, open [the local sign-in page](http://127.0.0.1:4173/login) and use `analyst@example.test` with `ledger-lab-demo`. Stop the manual server before testing on port 4173. To change ports in PowerShell, set `$env:ACCOUNTING_PORT = '4174'` first.
+To explore manually, run `npm run demo`, open [the login page](http://127.0.0.1:4173/login) and expand **Demo credentials**. Stop that server with Ctrl+C before running tests on the same port.
 
-[GitHub Actions](.github/workflows/playwright.yml) · [Azure Pipelines example](azure-pipelines.yml) · [Docker](Dockerfile) · [MIT licence](LICENSE)
+[GitHub Actions](.github/workflows/playwright.yml) · [Azure Pipelines](azure-pipelines.yml) · [Dockerfile](Dockerfile) · [MIT licence](LICENSE)
+
+<details>
+<summary>Learning and verification checklist</summary>
+
+- [x] One guide, three modules and 15 numbered files. Each test title starts with its case number.
+- [x] Read the actions, data and expected result together. Follow the two-way navigation exercise in lesson 02.
+- [x] Three support files cover the page object, authentication and API setup. The API tests call Playwright directly.
+- [x] Run positive and negative UI and API cases, the isolation check, the retry exercise and the final coding task.
+- [x] Keep the interview tasks practical. [Lesson 15](StartHere.md#15-rehearse-the-interview) covers coding, a CI failure and a one-minute walkthrough.
+- [x] Check types, lint, build and all four Playwright projects. [GitHub Actions](https://github.com/imshariff/playwright-accounting/actions) also checks the Docker examples.
+- [x] Review the Azure Pipelines example against its YAML schema. A live Azure run requires a connected Azure DevOps project.
+
+</details>

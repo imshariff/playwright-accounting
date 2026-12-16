@@ -40,6 +40,8 @@ function paymentButton(invoice: Invoice): HTMLButtonElement {
 
 function invoiceRow(invoice: Invoice): HTMLTableRowElement {
   const row = document.createElement('tr');
+  // The reference identifies the row even when another customer has the same name.
+  row.dataset.testid = `invoice-${invoice.reference}`;
   row.append(
     cell(invoice.reference),
     cell(invoice.customer),

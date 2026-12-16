@@ -6,7 +6,7 @@ export default defineConfig(
   globalIgnores(['.demo-build/', 'playwright-report*/', 'test-results*/', 'reports/']),
   tseslint.configs.recommended,
   {
-    files: ['tests/**/*.spec.ts', 'exercises/**/*.spec.ts'],
+    files: ['tests/**/*.spec.ts'],
     extends: [playwright.configs['flat/recommended']],
     rules: {
       'playwright/no-focused-test': 'error',

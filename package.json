@@ -15,14 +15,15 @@
     "lint": "eslint . --max-warnings=0",
     "check": "npm run typecheck && npm run lint",
     "test": "playwright test",
+    "test:first": "playwright test --project=chromium --grep 01-01",
     "test:smoke": "playwright test --project=api --project=chromium --grep @smoke",
     "test:chromium": "playwright test --project=chromium",
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --ui",
     "test:retry-demo": "playwright test --config=playwright.retry.config.ts",
     "report": "playwright show-report",
-    "test:invoice": "playwright test tests/ui/invoices.spec.ts --project=chromium --grep @smoke",
-    "test:practice": "playwright test --config=playwright.practice.config.ts"
+    "test:invoice": "playwright test --project=chromium --grep 02-01",
+    "test:practice": "playwright test --project=chromium --grep @practice"
   },
   "dependencies": {
     "csv": "6.6.4"

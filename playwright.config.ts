@@ -5,7 +5,7 @@ const isCI = process.env.CI === 'true' || process.env.CI === '1';
 const baseURL = `http://127.0.0.1:${accountingPort()}`;
 
 export default defineConfig({
-  testMatch: '**/*.spec.ts',
+  testDir: './tests',
   outputDir: 'test-results',
   // Workers run tests in parallel within one run. --shard splits a project across separate runs.
   fullyParallel: true, // Tests in the same file can also run at the same time.
@@ -20,7 +20,7 @@ export default defineConfig({
     [isCI ? 'line' : 'list'],
     ['html', { open: 'never' }],
     ['junit', { outputFile: 'reports/junit.xml' }],
-    ['./tests/reporters/run-summary.ts', { outputFile: 'reports/run-summary.json' }],
+    ['json', { outputFile: 'reports/results.json' }],
   ],
   use: {
     baseURL,
@@ -41,9 +41,9 @@ export default defineConfig({
     stderr: 'pipe',
   },
   projects: [
-    { name: 'api', testDir: './tests/api' },
-    { name: 'chromium', testDir: './tests/ui', use: devices['Desktop Chrome'] },
-    { name: 'firefox', testDir: './tests/ui', use: devices['Desktop Firefox'] },
-    { name: 'webkit', testDir: './tests/ui', use: devices['Desktop Safari'] },
+    { name: 'api', testMatch: '**/*.api.spec.ts' },
+    { name: 'chromium', testMatch: '**/*.ui.spec.ts', use: devices['Desktop Chrome'] },
+    { name: 'firefox', testMatch: '**/*.ui.spec.ts', use: devices['Desktop Firefox'] },
+    { name: 'webkit', testMatch: '**/*.ui.spec.ts', use: devices['Desktop Safari'] },
   ],
 });

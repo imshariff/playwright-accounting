@@ -9,5 +9,5 @@
     "noImplicitReturns": true,
     "noEmit": true
   },
-  "include": ["demo/**/*.ts", "tests/**/*.ts", "exercises/**/*.ts", "playwright*.ts"]
+  "include": ["demo/**/*.ts", "tests/**/*.ts", "playwright*.ts"]
 }

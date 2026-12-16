@@ -9,8 +9,6 @@
 !demo/**
 !tests/
 !tests/**
-!exercises/
-!exercises/**
 !scripts/
 !scripts/**
 **/.env*
