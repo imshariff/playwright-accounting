@@ -1,11 +1,11 @@
 import { test, expect } from './fixtures';
-import { createInvoice } from './createInvoice';
+import { createInvoiceViaApi } from './createInvoiceViaApi';
 import { demoCredentials } from '../demo/contracts';
 
 // 13 · Even the same email gets a separate invoice list for each login in this demo.
 test('13-01 Reuse a reference in two sessions without mixing customers', async ({ api, playwright, baseURL }) => {
   // 1. Save an invoice in the first signed-in session.
-  const first = await createInvoice(api, {
+  const first = await createInvoiceViaApi(api, {
     reference: 'INV-101', customer: 'River Books', subtotal: '125.00', taxCode: 'STANDARD',
   });
 
@@ -19,7 +19,7 @@ test('13-01 Reuse a reference in two sessions without mixing customers', async (
     expect(await list.json()).toEqual({ invoices: [] });
 
     // 3. Save the same reference for another customer in the second session.
-    const other = await createInvoice(second, {
+    const other = await createInvoiceViaApi(second, {
       reference: 'INV-101', customer: 'City Books', subtotal: '125.00', taxCode: 'STANDARD',
     });
     expect(other.customer).toBe('City Books');

@@ -1,24 +1,23 @@
 import { test, expect } from './fixtures';
-import { createInvoice } from './createInvoice';
+import { createInvoiceViaApi } from './createInvoiceViaApi';
 
-// 15 · Sample answer. Try the interview task in StartHere.md first.
-test('15-01 Match the invoice reference and check zero tax', { tag: '@practice' }, async ({ page, invoices }) => {
-  // 1. The first customer has the same name as the second invoice reference.
-  await createInvoice(page.request, {
+// 15 · Sample interview answer. Try the task in StartHere.md yourself.
+test('15-01 Check zero tax on the correct invoice', { tag: '@practice' }, async ({ page, invoicePage }) => {
+  // 1. Create two invoices. The first customer happens to match the second reference.
+  await createInvoiceViaApi(page.request, {
     reference: 'INV-101', customer: 'ZERO-101', subtotal: '100.00', taxCode: 'STANDARD',
   });
-  await createInvoice(page.request, {
+  await createInvoiceViaApi(page.request, {
     reference: 'ZERO-101', customer: 'River Books', subtotal: '80.00', taxCode: 'ZERO',
   });
 
-  // 2. Verify both invoices loaded and the row was found by reference alone.
-  await invoices.open();
-  await expect(page.getByText('2 invoices shown.')).toBeVisible();
-  const row = invoices.getRow('ZERO-101');
-  await expect(row).toHaveCount(1);
+  // 2. Find the correct row by its unique invoice reference.
+  await invoicePage.open();
+  await expect(invoicePage.invoiceRow('ZERO-101')).toHaveCount(1);
 
-  // 3. With zero tax, the subtotal and total must match.
-  await expect(row.getByRole('cell')).toHaveText([
-    'ZERO-101', 'River Books', '$80.00', '$0.00', '$80.00', 'Open', /Preview.*Record payment/,
-  ]);
+  // 3. Check the correct customer, zero tax, total and status.
+  await expect(invoicePage.invoiceRow('ZERO-101')).toContainText('River Books');
+  await expect(invoicePage.invoiceTax('ZERO-101')).toHaveText('$0.00');
+  await expect(invoicePage.invoiceTotal('ZERO-101')).toHaveText('$80.00');
+  await expect(invoicePage.invoiceStatus('ZERO-101')).toHaveText('Open');
 });

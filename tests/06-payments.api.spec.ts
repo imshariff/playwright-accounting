@@ -1,10 +1,10 @@
 import { test, expect } from './fixtures';
-import { createInvoice } from './createInvoice';
+import { createInvoiceViaApi } from './createInvoiceViaApi';
 
 // 06 · Reconcile means match a recorded payment to its invoice.
 test('06-01 Record payment twice and match the invoice once', { tag: '@smoke' }, async ({ api }) => {
   // 1. Save an open invoice. Matching before payment should fail.
-  const invoice = await createInvoice(api, {
+  const invoice = await createInvoiceViaApi(api, {
     reference: 'PAY-101', customer: 'City Books', subtotal: '100.00', taxCode: 'STANDARD',
   });
   const tooEarly = await api.put('/api/invoices/PAY-101/reconciliation');

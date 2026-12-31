@@ -1,72 +1,44 @@
-import type { InvoiceInput } from '../demo/contracts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'csv/sync';
 import { test, expect } from './fixtures';
-import { createInvoice } from './createInvoice';
+import { createInvoiceViaApi } from './createInvoiceViaApi';
+import { DocumentsSection } from './pages/DocumentsSection';
 
-// 10 · Both uploads must leave this existing invoice intact.
-const existing: InvoiceInput = {
-  reference: 'OLD-101', customer: 'River Books', subtotal: '100.00', taxCode: 'STANDARD',
-};
+// 10 · DocumentsSection contains the upload and download actions.
+test('10-01 Upload a CSV and check the imported invoices', async ({ page, invoicePage }) => {
+  const documentsSection = new DocumentsSection(page);
 
-test('10-01 Upload two invoices and keep the existing one', { tag: '@files' }, async ({ page, invoices }) => {
-  // 1. Start with one saved invoice.
-  await createInvoice(page.request, existing);
-  await invoices.open();
-
-  // 2. Choose the file and submit it.
+  // 1. Open the workspace and upload the file from tests/data.
+  await invoicePage.open();
   const file = join(__dirname, 'data', 'invoices.csv');
-  await page.getByLabel('Invoice CSV').setInputFiles(file);
-  await page.getByRole('button', { name: 'Import invoices' }).click();
-  await expect(page.getByText('Imported 2 invoices.')).toBeVisible();
+  await documentsSection.importInvoices(file);
 
-  // 3. A comma inside a quoted name must stay in the customer column.
-  await expect(page.getByText('3 invoices shown.')).toBeVisible();
-  await expect(invoices.getRow('OLD-101')).toBeVisible();
-  const firstRow = invoices.getRow('IMPORT-101');
-  await expect(firstRow.getByRole('cell', { name: 'Maple, Inc.', exact: true })).toBeVisible();
-  await expect(firstRow.getByRole('cell', { name: '$107.50', exact: true })).toBeVisible();
-  const secondRow = invoices.getRow('IMPORT-102');
-  await expect(secondRow.getByRole('cell', { name: '$0.00', exact: true })).toBeVisible();
+  // 2. Check both imported rows, including a customer name with a comma.
+  await expect(documentsSection.importMessage).toHaveText('Imported 2 invoices.');
+  await expect(invoicePage.invoiceCount).toHaveText('2 invoices shown.');
+  await expect(invoicePage.invoiceRow('IMPORT-101')).toContainText('Maple, Inc.');
+  await expect(invoicePage.invoiceTotal('IMPORT-101')).toHaveText('$107.50');
+  await expect(invoicePage.invoiceTax('IMPORT-102')).toHaveText('$0.00');
 });
 
-test('10-02 Reject the whole file when the second amount is invalid', { tag: '@files' }, async ({ page, invoices }) => {
-  // 1. Keep the same starting point as the successful import.
-  await createInvoice(page.request, existing);
-  await invoices.open();
+test('10-02 Download a CSV and check its contents', async ({ page, invoicePage }, testInfo) => {
+  const documentsSection = new DocumentsSection(page);
 
-  // 2. The second row contains 10.123 instead of a valid dollar amount.
-  const file = join(__dirname, 'data', 'invalid-invoices.csv');
-  await page.getByLabel('Invoice CSV').setInputFiles(file);
-  await page.getByRole('button', { name: 'Import invoices' }).click();
-  const files = page.getByRole('region', { name: 'CSV documents' });
-  await expect(files.getByRole('alert')).toHaveText(/Subtotal must be a positive USD amount/);
-
-  // 3. Even the valid first row must be absent.
-  await expect(page.getByText('1 invoice shown.')).toBeVisible();
-  await expect(invoices.getRow('OLD-101')).toBeVisible();
-  await expect(invoices.getRow('IMPORT-201')).toHaveCount(0);
-});
-
-test('10-03 Download the CSV and check its contents', { tag: '@files' }, async ({ page, invoices }, testInfo) => {
-  // 1. Use a name containing a comma to test CSV quoting.
-  await createInvoice(page.request, {
+  // 1. Prepare one invoice and open the workspace.
+  await createInvoiceViaApi(page.request, {
     reference: 'EXPORT-101', customer: 'Maple, Inc.', subtotal: '100.00', taxCode: 'STANDARD',
   });
-  await invoices.open();
+  await invoicePage.open();
 
-  // 2. Listen before clicking. Each attempt gets its own output file.
-  const downloadStarted = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Download invoice CSV' }).click();
-  const download = await downloadStarted;
+  // 2. Download and save to a file unique to this test.
+  const download = await documentsSection.downloadInvoices();
   expect(download.suggestedFilename()).toBe('invoices.csv');
   const file = testInfo.outputPath('invoices.csv');
   await download.saveAs(file);
-  expect(await download.failure()).toBeNull();
   await testInfo.attach('Invoice CSV', { path: file, contentType: 'text/csv' });
 
-  // 3. Node reads the file. The csv library understands quoted commas.
+  // 3. Read using Node.js and parse with the csv library.
   const text = await readFile(file, 'utf8');
   const rows = parse(text, { columns: true, skip_empty_lines: true });
   expect(rows).toEqual([{

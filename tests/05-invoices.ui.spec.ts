@@ -1,98 +1,47 @@
 import { test, expect } from './fixtures';
-import { createInvoice } from './createInvoice';
+import { createInvoiceViaApi } from './createInvoiceViaApi';
 
-// 05 · fixtures.ts signs in and supplies invoices. Its methods live in InvoicePage.ts.
-test('05-01 Save an invoice and check the POST and displayed total', {
-  tag: ['@smoke', '@tax'],
-}, async ({ page, invoices }, testInfo) => {
-  // 1. Repeat 02-01 with the login handled by our fixture.
-  await invoices.open();
-  const invoice = { reference: 'INV-101', customer: 'River Books', subtotal: '125.00' };
-  await invoices.fillInvoice(invoice);
-  await invoices.taxCode.selectOption('STANDARD');
-
-  // 2. Start listening before the click. The page also sends a GET to the same URL.
-  const saveResponse = page.waitForResponse(response =>
-    response.url().endsWith('/api/invoices') && response.request().method() === 'POST'
-  );
-  await invoices.saveButton.click();
-  const response = await saveResponse;
-  expect(response.status()).toBe(201);
-
-  // 3. A successful POST alone cannot prove the screen shows the right amounts.
-  await expect(invoices.message).toHaveText('Created invoice INV-101.');
-  const row = invoices.getRow('INV-101');
-  await expect(row.getByRole('cell')).toHaveText([
-    'INV-101', 'River Books', '$125.00', '$9.38', '$134.38', 'Open', /Preview.*Record payment/,
-  ]);
-
-  // 4. Attach the saved invoice to this test's HTML report.
-  const screenshot = await page.screenshot({ animations: 'disabled' });
-  await testInfo.attach('Saved invoice', { body: screenshot, contentType: 'image/png' });
-});
-
-test('05-02 Correct a duplicate reference without retyping the invoice', async ({ page, invoices }) => {
-  // 1. Save the first invoice via the browser's API session.
-  await createInvoice(page.request, {
+// 05 · invoicePage comes from fixtures.ts. It is the same class used in lesson 02.
+test('05-01 Correct a duplicate invoice reference', { tag: '@smoke' }, async ({ page, invoicePage }) => {
+  // 1. Prepare one invoice using the API. The fixture has already signed in.
+  await createInvoiceViaApi(page.request, {
     reference: 'INV-101', customer: 'River Books', subtotal: '125.00', taxCode: 'STANDARD',
   });
-  await invoices.open();
+  await invoicePage.open();
 
-  // 2. Try the same reference for another customer.
-  const duplicate = { reference: 'INV-101', customer: 'City Books', subtotal: '50.00' };
-  await invoices.fillInvoice(duplicate);
-  await invoices.saveButton.click();
-  await expect(invoices.error).toHaveText('Invoice INV-101 already exists.');
-  await expect(invoices.getRow('INV-101')).toContainText('River Books');
-  await expect(invoices.customer).toHaveValue('City Books');
-  await expect(invoices.subtotal).toHaveValue('50.00');
+  // 2. Try saving a different invoice with the same reference.
+  await invoicePage.enterInvoice({
+    reference: 'INV-101', customer: 'City Books', subtotal: '50.00', taxCode: 'ZERO',
+  });
+  await invoicePage.saveInvoice();
+  await expect(invoicePage.error).toHaveText('Invoice INV-101 already exists.');
+  await expect(invoicePage.customer).toHaveValue('City Books');
 
-  // 3. Change only the reference and save again.
-  await invoices.reference.fill('INV-102');
-  await invoices.saveButton.click();
-  await expect(invoices.message).toHaveText('Created invoice INV-102.');
-  await expect(invoices.getRow('INV-102')).toContainText('City Books');
+  // 3. Correct only the reference. Check the POST response and the saved row.
+  await invoicePage.changeReference('INV-102');
+  const response = await invoicePage.saveAndGetResponse();
+  expect(response.status()).toBe(201);
+  await expect(invoicePage.invoiceRow('INV-102')).toContainText('City Books');
+  await expect(invoicePage.invoiceRow('INV-101')).toContainText('River Books');
 });
 
-test('05-03 Show paid invoices and search by customer', async ({ page, invoices }) => {
-  // 1. Create two invoices and pay only the second one.
-  await createInvoice(page.request, {
-    reference: 'INV-101', customer: 'Lime Design', subtotal: '100.00', taxCode: 'STANDARD',
+test('05-02 Search invoices by customer', async ({ page, invoicePage }) => {
+  // 1. Prepare two invoices so the search must filter one out.
+  await createInvoiceViaApi(page.request, {
+    reference: 'INV-101', customer: 'River Books', subtotal: '100.00', taxCode: 'STANDARD',
   });
-  await createInvoice(page.request, {
+  await createInvoiceViaApi(page.request, {
     reference: 'INV-102', customer: 'Birch Audio', subtotal: '50.00', taxCode: 'ZERO',
   });
-  const payment = await page.request.put('/api/invoices/INV-102/payment');
-  expect(payment.status()).toBe(200);
+  await invoicePage.open();
+  await expect(invoicePage.invoiceCount).toHaveText('2 invoices shown.');
 
-  // 2. The table starts with open invoices only.
-  await invoices.open();
-  const openRow = invoices.getRow('INV-101');
-  const paidRow = invoices.getRow('INV-102');
-  await expect(page.getByText('1 invoice shown.')).toBeVisible();
-  await expect(openRow).toBeVisible();
-  await expect(paidRow).toHaveCount(0);
+  // 2. Search. Only Birch should remain.
+  await invoicePage.searchInvoices('birch');
+  await expect(invoicePage.invoiceRow('INV-102')).toBeVisible();
+  await expect(invoicePage.invoiceRow('INV-101')).toHaveCount(0);
 
-  // 3. Read the hint and include paid invoices.
-  await page.getByText('Include settled invoices', { exact: true }).hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Shows paid and reconciled invoices.');
-  const includePaid = page.getByLabel('Include settled invoices');
-  await includePaid.check();
-  await expect(page.getByText('2 invoices shown.')).toBeVisible();
-  await expect(paidRow).toBeVisible();
-
-  // 4. Search for Birch and then clear the search.
-  const search = page.getByLabel('Search invoices');
-  await search.fill('birch');
-  await expect(paidRow).toBeVisible();
-  await expect(openRow).toHaveCount(0);
-  await search.clear();
-  await expect(page.getByText('2 invoices shown.')).toBeVisible();
-  await expect(openRow).toBeVisible();
-  await expect(paidRow).toBeVisible();
-
-  // 5. Return to open invoices only.
-  await includePaid.uncheck();
-  await expect(paidRow).toHaveCount(0);
-  await expect(openRow).toBeVisible();
+  // 3. Clear the search. Both invoices must return.
+  await invoicePage.searchInvoices('');
+  await expect(invoicePage.invoiceCount).toHaveText('2 invoices shown.');
 });

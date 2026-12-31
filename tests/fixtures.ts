@@ -1,6 +1,6 @@
 import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { demoCredentials } from '../demo/contracts';
-import { InvoicePage } from './InvoicePage';
+import { InvoicePage } from './pages/InvoicePage';
 
 // These are the same two HTTP calls you made in 03-02.
 async function signIn(client: APIRequestContext) {
@@ -15,7 +15,7 @@ async function signOut(client: APIRequestContext) {
 
 type Fixtures = {
   api: APIRequestContext;
-  invoices: InvoicePage;
+  invoicePage: InvoicePage;
 };
 
 export const test = base.extend<Fixtures>({
@@ -30,11 +30,11 @@ export const test = base.extend<Fixtures>({
   },
 
   // UI tests use page.request because it shares the browser's cookies.
-  invoices: async ({ page }, use) => {
+  invoicePage: async ({ page }, use) => {
     await signIn(page.request);
     try {
-      const invoices = new InvoicePage(page);
-      await use(invoices); // The test runs here. It chooses when to open the workspace.
+      const invoicePage = new InvoicePage(page);
+      await use(invoicePage); // The test runs here. It chooses when to open the workspace.
     } finally {
       await signOut(page.request);
     }

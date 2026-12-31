@@ -1,37 +1,40 @@
 import { test, expect } from '@playwright/test';
 import { demoCredentials } from '../demo/contracts';
+import { LoginPage } from './pages/LoginPage';
+import { InvoicePage } from './pages/InvoicePage';
 
-// 01 · Start here. All actions and checks in this file come from Playwright.
+// Remove any session left open if a test fails.
+test.afterEach(async ({ page }) => {
+  const logout = await page.request.delete('/api/session');
+  expect(logout.status()).toBe(204);
+});
+
+
+// 01 · Start with new LoginPage(page). F12 on signIn takes you to LoginPage.ts.
 test('01-01 Show an error for a wrong password', async ({ page }) => {
-  // 1. Open the sign-in form.
-  await page.goto('/login');
+  const loginPage = new LoginPage(page);
 
-  // 2. Use a real demo email with a wrong password.
-  await page.getByLabel('Email').fill(demoCredentials.email);
-  await page.getByLabel('Password').fill('wrong-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  // 1. Open login and enter a wrong password.
+  await loginPage.open();
+  await loginPage.signIn(demoCredentials.email, 'wrong-password');
 
-  // 3. Check the message and confirm we stayed on the login page.
-  await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.');
+  // 2. Check the error. We must stay on the login page.
+  await expect(loginPage.error).toHaveText('Email or password is incorrect.');
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test('01-02 Sign out and check that the workspace requires login', { tag: '@smoke' }, async ({ page }) => {
-  // 1. Sign in with the demo account.
-  await page.goto('/login');
-  const loginHeading = page.getByRole('heading', { name: 'Sign in to your ledger' });
-  await expect(loginHeading).toBeVisible();
-  await page.getByLabel('Email').fill(demoCredentials.email);
-  await page.getByLabel('Password').fill(demoCredentials.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+test('01-02 Sign in, then sign out', { tag: '@smoke' }, async ({ page }) => {
+  const loginPage = new LoginPage(page);
+  const invoicePage = new InvoicePage(page);
 
-  // 2. Confirm the account can open the workspace.
-  await expect(page).toHaveURL(/\/workspace$/);
-  await expect(page.getByRole('heading', { name: 'Accounting workspace' })).toBeVisible();
+  // 1. Sign in with the correct email and password.
+  await loginPage.open();
+  await loginPage.signIn(demoCredentials.email, demoCredentials.password);
+  await expect(invoicePage.heading).toBeVisible();
 
-  // 3. Sign out. Opening the same address should send us back to login.
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(loginHeading).toBeVisible();
-  await page.goto('/workspace');
+  // 2. Sign out and check that the workspace is protected.
+  await invoicePage.signOut();
+  await expect(loginPage.heading).toBeVisible();
+  await invoicePage.open();
   await expect(page).toHaveURL(/\/login$/);
 });

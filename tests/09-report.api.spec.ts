@@ -1,13 +1,13 @@
 import { test, expect } from './fixtures';
-import { createInvoice } from './createInvoice';
+import { createInvoiceViaApi } from './createInvoiceViaApi';
 
 // 09 · A tax report includes the invoices that existed when it started.
 test('09-01 Leave later invoices out of a running report', { tag: '@tax' }, async ({ api }) => {
   // 1. Save one taxable invoice and one with zero tax.
-  await createInvoice(api, {
+  await createInvoiceViaApi(api, {
     reference: 'TAX-101', customer: 'River Books', subtotal: '100.00', taxCode: 'STANDARD',
   });
-  await createInvoice(api, {
+  await createInvoiceViaApi(api, {
     reference: 'TAX-102', customer: 'City Books', subtotal: '50.00', taxCode: 'ZERO',
   });
 
@@ -19,7 +19,7 @@ test('09-01 Leave later invoices out of a running report', { tag: '@tax' }, asyn
   const reportUrl = `/api/tax-jobs/${job.id}`;
 
   // 3. This invoice arrived too late to be counted.
-  await createInvoice(api, {
+  await createInvoiceViaApi(api, {
     reference: 'TAX-103', customer: 'Book Shop', subtotal: '200.00', taxCode: 'STANDARD',
   });
 
